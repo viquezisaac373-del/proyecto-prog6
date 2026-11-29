@@ -41,13 +41,22 @@
                         </div>
 
                         <div class="row g-3 mb-3">
-                            <div class="col-12 col-md-7">
-                                <label asp-for="Cita.FechaHora" class="form-label"></label>
-                                <input asp-for="Cita.FechaHora" type="datetime-local" step="60"
-                                       asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
-                                <span asp-validation-for="Cita.FechaHora" class="text-danger small"></span>
+                            <div class="col-12 col-md-4">
+                                <label asp-for="Cita.Fecha" class="form-label"></label>
+                                <input asp-for="Cita.Fecha" type="date" asp-format="{0:yyyy-MM-dd}"
+                                       min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                                       max="@DateTime.Today.AddDays(365).ToString("yyyy-MM-dd")"
+                                       class="form-control" />
+                                <span asp-validation-for="Cita.Fecha" class="text-danger small"></span>
                             </div>
-                            <div class="col-12 col-md-5">
+                            <div class="col-12 col-md-4">
+                                <label asp-for="Cita.Hora" class="form-label"></label>
+                                <select asp-for="Cita.Hora" class="form-select" data-seleccionada="@Model.Cita.Hora">
+                                    <option value="">Seleccione médico y fecha</option>
+                                </select>
+                                <span asp-validation-for="Cita.Hora" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12 col-md-4">
                                 <label asp-for="Cita.TipoCita" class="form-label"></label>
                                 <select asp-for="Cita.TipoCita" class="form-select">
                                     @foreach (var t in CitasIndexViewModel.TiposRegistro)
@@ -58,6 +67,8 @@
                                 <span asp-validation-for="Cita.TipoCita" class="text-danger small"></span>
                             </div>
                         </div>
+
+                        <div id="avisoHoras" class="alert alert-warning small py-2 d-none" role="status"></div>
 
                         <div class="mb-4">
                             <label asp-for="Cita.Motivo" class="form-label"></label>
@@ -79,4 +90,75 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const url = '@Url.Action("HorasDisponibles", "Citas")';
+            const medico = document.getElementById('Cita_EmpleadoId');
+            const paciente = document.getElementById('Cita_PacienteId');
+            const fecha = document.getElementById('Cita_Fecha');
+            const hora = document.getElementById('Cita_Hora');
+            const aviso = document.getElementById('avisoHoras');
+            let seleccionada = hora.dataset.seleccionada || '';
+            let consulta = 0;
+
+            function opcion(valor, texto) {
+                const o = document.createElement('option');
+                o.value = valor;
+                o.textContent = texto;
+                return o;
+            }
+
+            function mostrarAviso(texto) {
+                aviso.textContent = texto || '';
+                aviso.classList.toggle('d-none', !texto);
+            }
+
+            async function cargarHoras() {
+                const actual = ++consulta;
+                hora.replaceChildren(opcion('', 'Cargando...'));
+                hora.disabled = true;
+                mostrarAviso('');
+
+                if (medico.value === '0' || !fecha.value) {
+                    hora.replaceChildren(opcion('', 'Seleccione médico y fecha'));
+                    hora.disabled = false;
+                    return;
+                }
+
+                const parametros = new URLSearchParams({
+                    medicoId: medico.value,
+                    fecha: fecha.value,
+                    pacienteId: paciente.value
+                });
+
+                try {
+                    const respuesta = await fetch(url + '?' + parametros, { headers: { 'Accept': 'application/json' } });
+                    if (!respuesta.ok) throw new Error();
+                    const datos = await respuesta.json();
+                    if (actual !== consulta) return;
+
+                    if (datos.horas.length === 0) {
+                        hora.replaceChildren(opcion('', 'Sin horas disponibles'));
+                    } else {
+                        hora.replaceChildren(opcion('', 'Seleccione una hora'),
+                            ...datos.horas.map(h => opcion(h, h)));
+                        if (datos.horas.includes(seleccionada)) hora.value = seleccionada;
+                    }
+                    mostrarAviso(datos.mensaje);
+                } catch {
+                    if (actual !== consulta) return;
+                    hora.replaceChildren(opcion('', 'Sin horas disponibles'));
+                    mostrarAviso('No fue posible consultar las horas disponibles. Intente de nuevo.');
+                } finally {
+                    if (actual === consulta) hora.disabled = false;
+                }
+            }
+
+            hora.addEventListener('change', () => seleccionada = hora.value);
+            medico.addEventListener('change', cargarHoras);
+            paciente.addEventListener('change', cargarHoras);
+            fecha.addEventListener('change', cargarHoras);
+            cargarHoras();
+        })();
+    </script>
 }

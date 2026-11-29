@@ -55,8 +55,15 @@ namespace ProyectoHospital.Models.ViewModels
         [Range(1, int.MaxValue, ErrorMessage = "Seleccione un médico.")]
         public int EmpleadoId { get; set; }
 
-        [Display(Name = "Fecha y hora")]
-        [Required(ErrorMessage = "Indique la fecha y la hora de la cita.")]
+        [Display(Name = "Fecha")]
+        [Required(ErrorMessage = "Indique la fecha de la cita.")]
+        [DataType(DataType.Date)]
+        public DateTime? Fecha { get; set; }
+
+        [Display(Name = "Hora")]
+        [Required(ErrorMessage = "Seleccione una hora disponible.")]
+        public string? Hora { get; set; }
+
         public DateTime? FechaHora { get; set; }
 
         [Display(Name = "Tipo de cita")]
@@ -67,6 +74,12 @@ namespace ProyectoHospital.Models.ViewModels
         [Required(ErrorMessage = "Indique el motivo de la cita.")]
         [StringLength(300, MinimumLength = 5, ErrorMessage = "El motivo debe tener entre 5 y 300 caracteres.")]
         public string Motivo { get; set; } = string.Empty;
+    }
+
+    public class HorasDisponiblesResultado
+    {
+        public List<string> Horas { get; set; } = new();
+        public string? Mensaje { get; set; }
     }
 
     public class CitaRegistroPaginaViewModel

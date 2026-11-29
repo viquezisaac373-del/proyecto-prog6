@@ -108,7 +108,7 @@ namespace ProyectoHospital.Controllers
         {
             var cita = new CitaRegistroViewModel
             {
-                FechaHora = DateTime.Today.AddDays(1).AddHours(8)
+                Fecha = DateTime.Today.AddDays(1)
             };
 
             return View(await ConstruirRegistroAsync(cita));
@@ -129,7 +129,6 @@ namespace ProyectoHospital.Controllers
 
             try
             {
-                cita.FechaHora = QuitarSegundos(cita.FechaHora!.Value);
                 int citaId = await _citas.RegistrarAsync(cita, usuarioId);
 
                 TempData["Exito"] =
@@ -172,16 +171,56 @@ namespace ProyectoHospital.Controllers
             if (!CitasIndexViewModel.TiposRegistro.Contains(cita.TipoCita))
                 ModelState.AddModelError("Cita.TipoCita", "Seleccione un tipo de cita válido.");
 
-            if (!cita.FechaHora.HasValue)
+            cita.FechaHora = null;
+
+            if (!cita.Fecha.HasValue || string.IsNullOrWhiteSpace(cita.Hora))
                 return;
 
-            DateTime fecha = QuitarSegundos(cita.FechaHora.Value);
+            if (!TimeSpan.TryParseExact(cita.Hora, @"hh\:mm", null, out TimeSpan hora))
+            {
+                ModelState.AddModelError("Cita.Hora", "Seleccione una hora válida.");
+                return;
+            }
+
+            DateTime fecha = cita.Fecha.Value.Date.Add(hora);
 
             if (fecha <= DateTime.Now)
-                ModelState.AddModelError("Cita.FechaHora", "La cita debe programarse en una fecha y hora futuras.");
+                ModelState.AddModelError("Cita.Hora", "La cita debe programarse en una fecha y hora futuras.");
             else if (fecha.Date > DateTime.Today.AddDays(MaximoDiasAnticipacion))
-                ModelState.AddModelError("Cita.FechaHora",
+                ModelState.AddModelError("Cita.Fecha",
                     $"La cita no puede programarse con más de {MaximoDiasAnticipacion} días de anticipación.");
+            else
+                cita.FechaHora = fecha;
+        }
+
+        [HttpGet]
+        [Authorize(Roles = "Administrador,Secretaria")]
+        public async Task<IActionResult> HorasDisponibles(int medicoId, DateTime? fecha, int? pacienteId)
+        {
+            if (medicoId <= 0 || !fecha.HasValue)
+                return Json(new HorasDisponiblesResultado { Mensaje = "Seleccione el médico y la fecha." });
+
+            if (fecha.Value.Date < DateTime.Today)
+                return Json(new HorasDisponiblesResultado { Mensaje = "La fecha no puede ser anterior a hoy." });
+
+            if (fecha.Value.Date > DateTime.Today.AddDays(MaximoDiasAnticipacion))
+                return Json(new HorasDisponiblesResultado
+                {
+                    Mensaje = $"La cita no puede programarse con más de {MaximoDiasAnticipacion} días de anticipación."
+                });
+
+            try
+            {
+                return Json(await _citas.ObtenerHorasDisponiblesAsync(medicoId, fecha.Value.Date, pacienteId));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al consultar las horas disponibles.");
+                return Json(new HorasDisponiblesResultado
+                {
+                    Mensaje = "No fue posible consultar las horas disponibles. Intente de nuevo."
+                });
+            }
         }
 
         private async Task<CitaRegistroPaginaViewModel> ConstruirRegistroAsync(CitaRegistroViewModel cita)
@@ -213,8 +252,5 @@ namespace ProyectoHospital.Controllers
 
             return await _citas.ObtenerMedicoPorUsuarioAsync(usuarioId);
         }
-
-        private static DateTime QuitarSegundos(DateTime fecha) =>
-            new(fecha.Year, fecha.Month, fecha.Day, fecha.Hour, fecha.Minute, 0);
     }
 }

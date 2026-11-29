@@ -297,6 +297,62 @@ namespace ProyectoHospital.Repositories
             }
         }
 
+        public async Task<HorasDisponiblesResultado> ObtenerHorasDisponiblesAsync(
+            int empleadoId, DateTime dia, int? pacienteId)
+        {
+            var resultado = new HorasDisponiblesResultado();
+            int diaSemana = ((int)dia.DayOfWeek + 6) % 7 + 1;
+
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+
+            const string sqlMedico = @"
+                SELECT DuracionCitaMin FROM dbo.Empleados
+                WHERE EmpleadoId = @EmpleadoId AND Activo = 1 AND EsMedico = 1;";
+
+            int duracion;
+            await using (var comando = new SqlCommand(sqlMedico, conexion))
+            {
+                comando.Parameters.Add("@EmpleadoId", SqlDbType.Int).Value = empleadoId;
+                var valor = await comando.ExecuteScalarAsync();
+
+                if (valor is null or DBNull || Convert.ToInt32(valor) <= 0)
+                {
+                    resultado.Mensaje = "El médico no está disponible para citas.";
+                    return resultado;
+                }
+
+                duracion = Convert.ToInt32(valor);
+            }
+
+            var franjas = await ObtenerFranjasAsync(conexion, null, empleadoId, diaSemana, dia.Date, duracion);
+
+            if (franjas.Count == 0)
+            {
+                resultado.Mensaje = "El médico no tiene horario ese día. Revise los horarios médicos semanales.";
+                return resultado;
+            }
+
+            var ocupadasMedico = await ObtenerCitasActivasAsync(conexion, null, "c.EmpleadoId = @Id", empleadoId, dia.Date);
+            var ocupadasPaciente = pacienteId is > 0
+                ? await ObtenerCitasActivasAsync(conexion, null, "c.PacienteId = @Id", pacienteId.Value, dia.Date)
+                : new List<(DateTime Inicio, DateTime Fin)>();
+
+            DateTime ahora = DateTime.Now;
+
+            resultado.Horas = franjas
+                .Where(f => f > ahora
+                    && !SeCruza(ocupadasMedico, f, f.AddMinutes(duracion))
+                    && !SeCruza(ocupadasPaciente, f, f.AddMinutes(duracion)))
+                .Select(f => f.ToString("HH:mm"))
+                .ToList();
+
+            if (resultado.Horas.Count == 0)
+                resultado.Mensaje = "No quedan horas disponibles para ese médico ese día.";
+
+            return resultado;
+        }
+
         public async Task RegistrarErrorAsync(int? usuarioId, string accion, Exception ex)
         {
             const string sql = @"
@@ -343,7 +399,7 @@ namespace ProyectoHospital.Repositories
         }
 
         private static async Task<List<DateTime>> ObtenerFranjasAsync(
-            SqlConnection conexion, SqlTransaction transaccion,
+            SqlConnection conexion, SqlTransaction? transaccion,
             int empleadoId, int diaSemana, DateTime dia, int duracion)
         {
             const string sql = @"
@@ -372,7 +428,7 @@ namespace ProyectoHospital.Repositories
         }
 
         private static async Task<List<(DateTime Inicio, DateTime Fin)>> ObtenerCitasActivasAsync(
-            SqlConnection conexion, SqlTransaction transaccion, string condicion, int id, DateTime dia)
+            SqlConnection conexion, SqlTransaction? transaccion, string condicion, int id, DateTime dia)
         {
             string sql = $@"
                 SELECT c.Fecha_Hora, ISNULL(NULLIF(e.DuracionCitaMin, 0), 1440)
