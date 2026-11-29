@@ -44,6 +44,15 @@
                      User.IsInRole("Médico") || User.IsInRole("Secretaria"))
                 {
                     <li class="nav-item">
+                        <a class="nav-link" asp-controller="Citas" asp-action="Index">
+                            Citas
+                        </a>
+                    </li>
+                }
+                @if (User.IsInRole("Administrador") || User.IsInRole("Medico") ||
+                     User.IsInRole("Médico") || User.IsInRole("Secretaria"))
+                {
+                    <li class="nav-item">
                         <a class="nav-link" asp-controller="DisponibilidadMedica" asp-action="Index">
                             Horarios médicos
                         </a>

@@ -37,6 +37,9 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.BitacoraRepository>();
 
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.CitaRepository>();
+
 // Alta, consulta y gestión de nacimientos.
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.RecienNacidoRepository>();

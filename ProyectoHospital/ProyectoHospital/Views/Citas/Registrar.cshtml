@@ -1,0 +1,82 @@
+@model CitaRegistroPaginaViewModel
+@{
+    ViewData["Title"] = "Nueva cita";
+}
+
+<div class="container mt-4 mb-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8 col-xl-7">
+            <h2>Nueva cita</h2>
+            <p class="text-muted">Registre una cita para un paciente con un médico disponible.</p>
+
+            <div class="card shadow-sm citas-card">
+                <div class="card-body p-4">
+                    <form asp-action="Registrar" method="post" novalidate>
+                        @Html.AntiForgeryToken()
+
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="Cita.PacienteId" class="form-label"></label>
+                            <select asp-for="Cita.PacienteId" class="form-select">
+                                <option value="0">Seleccione un paciente</option>
+                                @foreach (var p in Model.Pacientes)
+                                {
+                                    <option value="@p.Id">@p.Texto</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Cita.PacienteId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Cita.EmpleadoId" class="form-label"></label>
+                            <select asp-for="Cita.EmpleadoId" class="form-select">
+                                <option value="0">Seleccione un médico</option>
+                                @foreach (var m in Model.Medicos)
+                                {
+                                    <option value="@m.Id">@m.Texto</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Cita.EmpleadoId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-7">
+                                <label asp-for="Cita.FechaHora" class="form-label"></label>
+                                <input asp-for="Cita.FechaHora" type="datetime-local" step="60"
+                                       asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+                                <span asp-validation-for="Cita.FechaHora" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <label asp-for="Cita.TipoCita" class="form-label"></label>
+                                <select asp-for="Cita.TipoCita" class="form-select">
+                                    @foreach (var t in CitasIndexViewModel.TiposRegistro)
+                                    {
+                                        <option value="@t">@CitasIndexViewModel.TextoTipo(t)</option>
+                                    }
+                                </select>
+                                <span asp-validation-for="Cita.TipoCita" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="Cita.Motivo" class="form-label"></label>
+                            <textarea asp-for="Cita.Motivo" rows="3" maxlength="300" class="form-control"
+                                      placeholder="Motivo de la consulta"></textarea>
+                            <span asp-validation-for="Cita.Motivo" class="text-danger small"></span>
+                        </div>
+
+                        <div class="d-flex gap-2 justify-content-end">
+                            <a class="btn btn-outline-primary" asp-action="Index">Cancelar</a>
+                            <button type="submit" class="btn btn-primary">Registrar cita</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
