@@ -179,9 +179,12 @@ AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento>=CONVERT(date,SYSDATETIME(
                 precios.Add(item.InventarioId,rd.GetDecimal(0));
             }
             int ventaId;
+            // dbo.Ventas tiene triggers habilitados: OUTPUT sin INTO provoca SqlException 334.
+            // SCOPE_IDENTITY() recupera el ID de este INSERT sin incluir IDs de los triggers.
             const string insertar=@"
 INSERT INTO dbo.Ventas(EmpleadoId,Origen,Estado,DescuentoPct,ImpuestoPct)
-OUTPUT INSERTED.VentaId VALUES(NULL,N'Portal',N'Pendiente',0,@Impuesto);";
+VALUES(NULL,N'Portal',N'Pendiente',0,@Impuesto);
+SELECT CONVERT(int, SCOPE_IDENTITY());";
             using(var cmd=new SqlCommand(insertar,cn,tx))
             {
                 var p=cmd.Parameters.Add("@Impuesto",SqlDbType.Decimal);
