@@ -1,0 +1,85 @@
+@model List<ProyectoHospital.Models.ViewModels.ProductoVentaConfiguracion>
+@{
+    ViewData["Title"] = "Configurar productos para venta";
+}
+<div class="container my-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h1 class="h3">Productos disponibles para venta</h1>
+            <p class="text-muted mb-0">Administración del catálogo existente del inventario hospitalario.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary">Volver a Ventas</a>
+    </div>
+
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success" role="status">@exito</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+
+    <div class="alert alert-info">
+        Para vender un artículo, debe estar <strong>activo, habilitado para venta, con precio mayor a ₡0 y con existencias</strong>.
+        Aquí solo se modifica el precio de venta y si está permitido venderlo: el stock se registra mediante
+        <a asp-controller="Proveedores" asp-action="Index" class="alert-link">Proveedores y abastecimientos</a>.
+        Los artículos de uso exclusivamente interno deben permanecer no vendibles.
+    </div>
+    <p class="small text-muted">
+        Modificar esta configuración no altera los precios históricos de pedidos existentes. Deshabilitar un artículo puede impedir
+        confirmar pedidos pendientes que lo incluyan. Cada cambio genera una entrada de auditoría.
+    </p>
+
+    @if (Model.Count == 0)
+    {
+        <div class="alert alert-warning">El inventario todavía no contiene productos.</div>
+    }
+    else
+    {
+        @foreach (var producto in Model)
+        {
+            <form asp-action="ConfigurarProducto" method="post" asp-antiforgery="true" class="card mb-3">
+                <div class="card-body">
+                    <input type="hidden" name="InventarioId" value="@producto.InventarioId" />
+                    <div class="row g-3 align-items-end">
+                        <div class="col-lg-5">
+                            <div class="fw-semibold">@producto.Nombre</div>
+                            <div class="small text-muted">Código: @producto.Codigo · ID: @producto.InventarioId</div>
+                            <div class="small">
+                                Existencias: <strong>@producto.StockActual</strong> ·
+                                @(producto.Activo ? "Activo" : "Inactivo")
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-lg-2">
+                            <label class="form-label" for="precio-@producto.InventarioId">Precio venta (₡)</label>
+                            <input id="precio-@producto.InventarioId" name="PrecioVenta" class="form-control"
+                                   type="number" min="0" max="9999999999999.99" step="0.01" required
+                                   value="@producto.PrecioVenta.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                   disabled="@(!producto.Activo)" />
+                        </div>
+                        <div class="col-md-4 col-lg-3">
+                            <input type="hidden" name="Vendible" value="false" />
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="Vendible" value="true"
+                                       id="vendible-@producto.InventarioId" checked="@producto.Vendible"
+                                       disabled="@(!producto.Activo)" />
+                                <label class="form-check-label" for="vendible-@producto.InventarioId">Habilitado para venta</label>
+                            </div>
+                            @if (producto.StockActual <= 0)
+                            {
+                                <div class="small text-warning-emphasis">Sin existencias disponibles</div>
+                            }
+                        </div>
+                        <div class="col-md-5 col-lg-2">
+                            <button type="submit" class="btn btn-primary w-100" disabled="@(!producto.Activo)">
+                                Guardar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        }
+    }
+    <a asp-action="Nueva" class="btn btn-outline-primary">Ir a registrar venta</a>
+</div>
