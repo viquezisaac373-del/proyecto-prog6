@@ -184,13 +184,20 @@
 <style>
     @@media print {
         body.venta-imprimir > header,
-        body.venta-imprimir > main,
         body.venta-imprimir > footer,
+        body.venta-imprimir [data-ventas-panel],
+        body.venta-imprimir #ventasNuevaModal,
+        body.venta-imprimir #ventasCatalogoModal,
         body.venta-imprimir .modal-backdrop,
         body.venta-imprimir .no-imprimir,
         body.venta-imprimir #ventasDetalleModal .modal-header,
         body.venta-imprimir #ventasDetalleModal .modal-footer {
             display: none !important;
+        }
+        body.venta-imprimir > main {
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
         }
         body.venta-imprimir #ventasDetalleModal {
             display: block !important;
