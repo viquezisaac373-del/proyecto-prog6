@@ -5,6 +5,8 @@ Rama de desarrollo: `feat/hu33-ventas-comprobante-20261129` (parte de `develop`)
 
 ## Alcance de la implementación
 
+- Gestión del catálogo desde `/Ventas/Productos` (solo `Administrador`): modificar `Vendible` y `PrecioVenta` de artículos de `dbo.Inventario` existentes, con transacción y bitácora. No registra stock: las entradas se realizan en Proveedores y abastecimientos. Los artículos internos no se habilitan automáticamente.
+
 - Pantallas MVC `/Ventas`, `/Ventas/Nueva` y `/Ventas/Detalle/{id}` para `Administrador`, `Secretaria` y `Recepcion` (este último rol depende de cómo se configure la BD).
 - Selección de cliente registrado activo, empleado responsable y hasta seis productos de inventario diferentes. Solo se ofrecen productos vendibles, activos, no vencidos, con precio positivo y stock.
 - Guarda un pedido **Pendiente** dentro de una transacción SQL, con detalle y precio capturado en la fecha del pedido; no reserva inventario.
@@ -14,6 +16,8 @@ Rama de desarrollo: `feat/hu33-ventas-comprobante-20261129` (parte de `develop`)
 - Anulación de pedidos pendientes sin tocar existencias. No se puede modificar ni anular una venta ya pagada mediante este módulo.
 
 ### Qué NO hace todavía
+
+- La HU33 todavía accede a SQL Server desde `VentaRepository`; el intermediario CoreWCF/SOAP está implementado de forma independiente en la rama HU25 para horarios médicos. La integración WCF de ventas no se declara completada.
 - No efectúa ni verifica cobros reales con SINPE, bancos, tarjetas o pasarelas. El operador certifica que cobró externamente.
 - No emite factura electrónica de Hacienda ni registra el comprobante ante Hacienda.
 - No crea clientes nuevos, no emite notas de crédito ni devoluciones, no maneja múltiples tasas de IVA por línea o descuentos complejos.
@@ -50,6 +54,7 @@ Los seis identificadores deben ser **no nulos**. Si faltan, detenerse y coordina
 ## Secuencia QA propuesta (no ejecutada todavía)
 
 1. Compilar `dotnet build ProyectoHospital/ProyectoHospital.slnx`.
+1a. Ingresar como administrador a `/Ventas/Productos`, verificar inventario existente y su stock; habilitar para la venta un producto de prueba con `PrecioVenta > 0` y existencias positivas. Comprobar auditoría en `dbo.BitacoraAuditoria` con `Tabla_Modificada = 'Inventario'`; comprobar que un usuario no administrador no puede configurar el catálogo. Sin artículos elegibles, `/Ventas/Nueva` debe mostrar el diagnóstico y deshabilitar el registro.
 2. Iniciar sesión con rol autorizado; abrir **Ventas**, registrar un pedido con cliente y artículo existentes. Confirmar registro `Pendiente`, monto, precio histórico y **sin** salida de stock.
 3. Registrar un pago previamente recibido, confirmar estado `Pagada`, número de comprobante interno, `FechaFactura`, método de pago, bitácora, y exactamente una salida `SalidaVenta` por renglón.
 4. Probar segundo pago: debe rechazarse sin doble descuento.
