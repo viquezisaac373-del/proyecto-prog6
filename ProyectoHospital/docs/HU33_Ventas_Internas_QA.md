@@ -89,3 +89,14 @@ Los seis identificadores deben ser **no nulos**. Si faltan, detenerse y coordina
 ### Estado de avance
 
 **Código de HU33 preparado en rama aislada. Pruebas en SQL Server y QA real pendientes.**
+
+
+## HU33 — Compra autónoma desde rol Cliente
+
+- `/CuentaCliente/Catalogo` permite armar pedidos (hasta seis artículos), consultar el propio historial, pagar mediante una **simulación académica** y generar comprobante interno, todo con modales.
+- Identidad del cliente, precios, impuesto y control de existencias se verifican en servidor/SQL. El cliente autenticado no envía `ClienteId`, empleado, precio ni porcentaje de impuestos: se resuelven por sesión/configuración.
+- El pago usa el mismo procedimiento `dbo.usp_EmitirFactura`, ejecutado dentro de una transacción que valida y bloquea propiedad y estado. La consulta de detalle y anulación también exige titularidad.
+- El impuesto se configura con `Ventas:ImpuestoPct` (valor por defecto 0). Descuento cliente 0 hasta contar con reglas de negocio aprobadas. No hay cobros bancarios reales ni facturas tributarias.
+- **Migración requerida, no aplicada:** `database/migrations/20261130_HU33_ComprasPortal_SOLO_INTEGRACION.sql`. Revisar con responsable de BD y respaldar. Ajusta `Ventas.EmpleadoId` a nullable, conserva FK y agrega `Origen` para diferenciar `Presencial` y `Portal` sin empleados ficticios. **Solo** en `Hospital_DB4_Integracion`.
+- La HU25 CoreWCF aún no está integrada con la HU33; el servicio SOAP de horarios sigue en rama separada.
+- Pendientes antes de aprobar HU33: compilar, migración autorizada, prueba con cliente A y B (IDOR), comprobar doble pago, stock, bitácoras, impuestos, anulación, impresión y regresión de ventas presenciales.

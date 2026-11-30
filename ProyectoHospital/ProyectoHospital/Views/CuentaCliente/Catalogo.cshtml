@@ -1,31 +1,124 @@
-@model List<ProductoCatalogo>
-@{
-    ViewData["Title"] = "Catálogo de productos";
-}
-<div class="container my-4">
-    <h1 class="h3">Catálogo de productos</h1>
-    <p class="text-muted">Artículos marcados como vendibles y activos en el inventario del hospital.</p>
-    <div class="alert alert-warning">
-        Catálogo informativo: no confirma existencias disponibles ni admite pagos o compras todavía.
+@model ClienteCatalogoPaginaViewModel
+@{ ViewData["Title"] = "Comprar productos"; }
+<div class="container my-4" data-portal-compras data-detalle-url="@Url.Action("DetalleCompra", "CuentaCliente")"
+     data-impuesto="@Model.ImpuestoPct.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3">
+        <div>
+            <h1 class="h3">Catálogo y mis pedidos</h1>
+            <p class="text-muted mb-0">Compras de demostración para clientes de Hospinomenal.</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#nuevaCompraModal"
+                disabled="@(!Model.DatosDisponibles || Model.Productos.Count == 0)">Preparar pedido</button>
     </div>
-    <div class="table-responsive">
-        <table class="table table-striped">
-            <thead><tr><th>Producto</th><th>Descripción</th><th class="text-end">Precio de referencia</th></tr></thead>
+    <div class="alert alert-info">El pago es una <strong>simulación académica</strong>. No se solicita información bancaria
+        ni se realizan cargos reales. Solo aparecen productos activos y vendibles con existencias.</div>
+    @if (ViewData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    <h2 class="h5">Productos disponibles</h2>
+    <div class="table-responsive border rounded bg-white mb-4">
+        <table class="table table-sm table-striped align-middle mb-0">
+            <thead><tr><th>Producto</th><th>Código</th><th class="text-end">Precio</th><th class="text-end">Existencias</th><th>Acción</th></tr></thead>
             <tbody>
-                @foreach (var item in Model)
-                {
-                    <tr>
-                        <td>@item.Nombre</td>
-                        <td>@(string.IsNullOrWhiteSpace(item.Descripcion) ? "—" : item.Descripcion)</td>
-                        <td class="text-end">₡@item.PrecioVenta.ToString("N2")</td>
-                    </tr>
-                }
+            @foreach (var producto in Model.Productos)
+            {
+                <tr>
+                    <td>@producto.Nombre</td><td>@producto.Codigo</td>
+                    <td class="text-end">₡@producto.Precio.ToString("N2")</td>
+                    <td class="text-end">@producto.Stock</td>
+                    <td><button type="button" class="btn btn-sm btn-outline-primary" data-agregar-compra="@producto.InventarioId">Añadir</button></td>
+                </tr>
+            }
             </tbody>
         </table>
+        @if (Model.Productos.Count == 0) { <p class="p-3 mb-0">No hay artículos disponibles para venta.</p> }
     </div>
-    @if (Model.Count == 0)
-    {
-        <p>No hay productos disponibles en este catálogo de consulta.</p>
-    }
-    <a asp-action="MiCuenta" class="btn btn-outline-secondary">Volver a mi cuenta</a>
+    <h2 class="h5" id="misCompras">Mis pedidos</h2>
+    <div class="table-responsive border rounded bg-white">
+        <table class="table table-sm table-striped align-middle mb-0">
+            <thead><tr><th>Número</th><th>Fecha</th><th>Estado</th><th>Comprobante</th><th class="text-end">Total</th><th>Acción</th></tr></thead>
+            <tbody>
+            @foreach (var pedido in Model.Pedidos)
+            {
+                <tr>
+                    <td>#@pedido.VentaId</td><td>@pedido.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@pedido.Estado</td><td>@(pedido.NumeroFactura ?? "—")</td>
+                    <td class="text-end">₡@pedido.Total.ToString("N2")</td>
+                    <td><button class="btn btn-sm btn-outline-primary" type="button" data-mi-pedido="@pedido.VentaId">Ver</button></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.Pedidos.Count == 0) { <p class="p-3 mb-0">Todavía no ha realizado pedidos desde esta cuenta.</p> }
+    </div>
 </div>
+<div class="modal fade" id="nuevaCompraModal" tabindex="-1" aria-labelledby="nuevaCompraTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="nuevaCompraTitulo">Preparar pedido</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form asp-action="RegistrarCompra" asp-controller="CuentaCliente" asp-antiforgery="true"
+                  method="post" id="formCompraCliente">
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" role="alert" data-compra-error></div>
+                    <p class="small text-muted">Hasta seis productos diferentes. La compra se vincula automáticamente a su cuenta.</p>
+                    @for (int i=0;i<Model.Formulario.Lineas.Count;i++)
+                    {
+                        <div class="row g-2 mb-2 linea-compra">
+                            <div class="col-md-9">
+                                <label class="visually-hidden" for="Formulario_Lineas_@(i)__InventarioId">Artículo @(i+1)</label>
+                                <select asp-for="Formulario.Lineas[i].InventarioId" class="form-select producto-compra">
+                                    <option value="0">Sin producto</option>
+                                    @foreach (var p in Model.Productos)
+                                    {
+                                        <option value="@p.InventarioId"
+                                                data-precio="@p.Precio.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                data-stock="@p.Stock">@p.Nombre — ₡@p.Precio.ToString("N2") — stock: @p.Stock</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="visually-hidden" for="Formulario_Lineas_@(i)__Cantidad">Cantidad @(i+1)</label>
+                                <input asp-for="Formulario.Lineas[i].Cantidad" class="form-control cantidad-compra" type="number" min="1" max="10000" />
+                            </div>
+                        </div>
+                    }
+                    <div class="row g-2 mt-3">
+                        <div class="col-sm-4">Subtotal <strong class="d-block" data-subtotal>₡0,00</strong></div>
+                        <div class="col-sm-4">Impuesto (@Model.ImpuestoPct.ToString("N2")%) <strong class="d-block" data-impuesto-total>₡0,00</strong></div>
+                        <div class="col-sm-4">Total estimado <strong class="d-block" data-total>₡0,00</strong></div>
+                    </div>
+                    <p class="small text-muted mt-3">Descuento de cliente: 0%. Impuesto configurable para la demostración.
+                        Los precios y el stock se verifican nuevamente en SQL Server al registrar la compra.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" disabled="@(!Model.DatosDisponibles || Model.Productos.Count == 0)">Registrar pedido pendiente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="detalleCompraModal" tabindex="-1" aria-labelledby="detalleCompraTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" id="detalleCompraContenido"><div class="modal-body">Cargando pedido...</div></div>
+    </div>
+</div>
+<style>
+@@media print {
+  body.imprimir-compra > header,
+  body.imprimir-compra > footer,
+  body.imprimir-compra [data-portal-compras],
+  body.imprimir-compra #nuevaCompraModal,
+  body.imprimir-compra .modal-backdrop,
+  body.imprimir-compra .no-imprimir,
+  body.imprimir-compra #detalleCompraModal .modal-header,
+  body.imprimir-compra #detalleCompraModal .modal-footer { display:none !important; }
+  body.imprimir-compra > main { max-width:none !important; padding:0 !important; }
+  body.imprimir-compra #detalleCompraModal { display:block !important;position:static !important;overflow:visible !important; }
+  body.imprimir-compra #detalleCompraModal .modal-dialog { max-width:none !important;margin:0 !important;transform:none !important; }
+  body.imprimir-compra #detalleCompraModal .modal-content { border:0 !important;box-shadow:none !important; }
+  body.imprimir-compra #detalleCompraModal .modal-body { overflow:visible !important; }
+}
+</style>
+@section Scripts { <script src="~/js/compras-cliente.js" asp-append-version="true"></script> }

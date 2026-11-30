@@ -24,9 +24,10 @@ public sealed class VentaRepository
         const string sql = @"
 SELECT TOP (100) v.VentaId, v.Fecha_Venta, v.Estado, v.NumeroFactura,
        COALESCE(d.NombreFacturacion, N'Sin cliente vinculado'),
-       CONCAT(e.Nombre, N' ', e.Apellidos)
+       CASE WHEN v.Origen=N'Portal' THEN N'Portal de clientes'
+            ELSE CONCAT(e.Nombre, N' ', e.Apellidos) END
 FROM dbo.Ventas v
-JOIN dbo.Empleados e ON e.EmpleadoId = v.EmpleadoId
+LEFT JOIN dbo.Empleados e ON e.EmpleadoId = v.EmpleadoId
 LEFT JOIN dbo.DetalleVentasClientes d ON d.VentaId = v.VentaId
 ORDER BY v.Fecha_Venta DESC, v.VentaId DESC;";
         var lista = new List<VentaResumen>();
@@ -391,9 +392,10 @@ SELECT v.VentaId, v.Fecha_Venta, v.Estado, v.NumeroFactura,
        v.MetodoPago, v.FechaFactura, v.DescuentoPct, v.ImpuestoPct,
        COALESCE(d.NombreFacturacion, N'Sin cliente vinculado'),
        d.IdentificacionFacturacion,
-       CONCAT(e.Nombre, N' ', e.Apellidos)
+       CASE WHEN v.Origen=N'Portal' THEN N'Portal de clientes'
+            ELSE CONCAT(e.Nombre, N' ', e.Apellidos) END
 FROM dbo.Ventas v
-JOIN dbo.Empleados e ON e.EmpleadoId=v.EmpleadoId
+LEFT JOIN dbo.Empleados e ON e.EmpleadoId=v.EmpleadoId
 LEFT JOIN dbo.DetalleVentasClientes d ON d.VentaId=v.VentaId
 WHERE v.VentaId=@Id;";
         await using var cn = new SqlConnection(_cadena);
