@@ -6,8 +6,12 @@
 <div class="modal-body">
     <div class="alert d-none no-imprimir" role="alert" data-compra-feedback></div>
     <section>
-        <h3 class="h5">Hospinomenal — Comprobante interno</h3>
-        <p class="small text-muted">Compra de demostración académica. No es una factura electrónica.</p>
+        <h3 class="h5">Hospinomenal — @(Model.Estado == "Pagada" ? "Comprobante interno" : "Detalle del pedido")</h3>
+        <p class="small text-muted">Operación académica. Los comprobantes internos no son facturas electrónicas.</p>
+        @if (Model.Estado == "Anulada")
+        {
+            <div class="alert alert-secondary">Pedido anulado. No se registró ningún pago ni se generó una salida de inventario por este pedido.</div>
+        }
         <dl class="row">
             <dt class="col-sm-4">Pedido</dt><dd class="col-sm-8">#@Model.VentaId — @Model.Estado</dd>
             <dt class="col-sm-4">Fecha</dt><dd class="col-sm-8">@Model.Fecha.ToString("dd/MM/yyyy HH:mm")</dd>
@@ -33,7 +37,7 @@
                     <tr><th colspan="3" class="text-end">Subtotal</th><td class="text-end">₡@Model.Subtotal.ToString("N2")</td></tr>
                     <tr><th colspan="3" class="text-end">Descuento</th><td class="text-end">-₡@Model.Descuento.ToString("N2")</td></tr>
                     <tr><th colspan="3" class="text-end">Impuesto (@Model.ImpuestoPct.ToString("N2")%)</th><td class="text-end">₡@Model.Impuesto.ToString("N2")</td></tr>
-                    <tr><th colspan="3" class="text-end">Total</th><th class="text-end">₡@Model.Total.ToString("N2")</th></tr>
+                    <tr><th colspan="3" class="text-end">@(Model.Estado == "Pagada" ? "Total pagado" : Model.Estado == "Anulada" ? "Importe del pedido anulado (no cobrado)" : "Total pendiente (no cobrado)")</th><th class="text-end">₡@Model.Total.ToString("N2")</th></tr>
                 </tfoot>
             </table>
         </div>
