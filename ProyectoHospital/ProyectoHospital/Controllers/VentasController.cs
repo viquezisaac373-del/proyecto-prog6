@@ -37,7 +37,7 @@ public sealed class VentasController : Controller
             if (!Actor(out int actor)) return Forbid();
             try
             {
-                int id = await _repo.CrearAsync(form, actor);
+                int id = await _repo.CrearAsync(form, actor, User.IsInRole("Administrador"));
                 TempData["Exito"] = $"Pedido #{id} registrado pendiente de pago; aún no descuenta inventario.";
                 return RedirectToAction(nameof(Detalle), new { id });
             }
@@ -123,11 +123,23 @@ public sealed class VentasController : Controller
     private bool Actor(out int id) =>
         int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out id) && id > 0;
 
-    private async Task<VentaNuevaPaginaViewModel> FormularioAsync(VentaNuevaViewModel form) =>
-        new() {
+    private async Task<VentaNuevaPaginaViewModel> FormularioAsync(VentaNuevaViewModel form)
+    {
+        var empleados = await _repo.EmpleadosAsync();
+        if (!User.IsInRole("Administrador"))
+        {
+            int? propio = Actor(out int actor) ? await _repo.EmpleadoDeUsuarioAsync(actor) : null;
+            empleados = propio.HasValue
+                ? empleados.Where(x => x.Id == propio.Value).ToList()
+                : new List<OpcionVenta>();
+            if (empleados.Count == 1) form.EmpleadoId = empleados[0].Id;
+        }
+        return new VentaNuevaPaginaViewModel
+        {
             Formulario = form,
             Clientes = await _repo.ClientesAsync(),
-            Empleados = await _repo.EmpleadosAsync(),
+            Empleados = empleados,
             Productos = await _repo.ProductosAsync()
         };
+    }
 }
