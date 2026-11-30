@@ -27,6 +27,44 @@ public sealed class VentasController : Controller
     }
 
     [HttpGet]
+    [Authorize(Roles = "Administrador")]
+    public async Task<IActionResult> Productos()
+    {
+        try { return View(await _repo.ListarConfiguracionProductosAsync()); }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "No fue posible consultar la configuración del catálogo.");
+            TempData["Error"] = "No fue posible consultar los productos del inventario.";
+            return RedirectToAction(nameof(Index));
+        }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Roles = "Administrador")]
+    public async Task<IActionResult> ConfigurarProducto(ConfigurarProductoVentaViewModel form)
+    {
+        if (!Actor(out int actor)) return Forbid();
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Verifique el identificador del producto y el precio indicado.";
+            return RedirectToAction(nameof(Productos));
+        }
+        try
+        {
+            await _repo.ConfigurarProductoAsync(form, actor);
+            TempData["Exito"] = "Configuración de venta actualizada. Las existencias no se modificaron.";
+        }
+        catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Error al configurar producto #{ProductoId}", form.InventarioId);
+            await AuditarErrorAsync(actor, "CONFIGURAR_PRODUCTO_VENTA", ex);
+            TempData["Error"] = "No se pudo actualizar el producto.";
+        }
+        return RedirectToAction(nameof(Productos));
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Nueva() => View(await FormularioAsync(new VentaNuevaViewModel()));
 
     [HttpPost, ValidateAntiForgeryToken]
