@@ -38,6 +38,8 @@
             </div>
         }
 
+        @if (esAdmin || esMedico || User.IsInRole("Secretaria"))
+        {
         <div class="col-md-4">
             <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
                 <h2 class="h5">Recién nacidos</h2>
@@ -55,6 +57,7 @@
                    class="btn btn-primary mt-auto">Ver horarios</a>
             </div>
         </div>
+        }
 
         @if (esMedico)
         {
