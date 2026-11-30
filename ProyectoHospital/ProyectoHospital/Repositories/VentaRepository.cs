@@ -338,6 +338,27 @@ WHERE a.VentaId=@Id ORDER BY a.ArticulosVentasId;";
         return vm;
     }
 
+    // Registrar errores fuera de la transacción revertida, sin bloquear la respuesta original.
+    public async Task RegistrarErrorAsync(int? actorId, string accion, Exception ex)
+    {
+        var sqlEx = ex as SqlException ?? ex.InnerException as SqlException;
+        const string sql = @"
+INSERT INTO dbo.BitacoraErrores
+    (UsuarioId, Accion, Objeto, NumeroError, Severidad, Linea, Mensaje)
+VALUES (@Usuario,@Accion,N'VentasController',@Numero,@Severidad,@Linea,@Mensaje);";
+        await using var cn = new SqlConnection(_cadena);
+        await cn.OpenAsync();
+        using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.Add("@Usuario", SqlDbType.Int).Value = (object?)actorId ?? DBNull.Value;
+        cmd.Parameters.Add("@Accion", SqlDbType.NVarChar, 100).Value = accion;
+        cmd.Parameters.Add("@Numero", SqlDbType.Int).Value = (object?)sqlEx?.Number ?? DBNull.Value;
+        cmd.Parameters.Add("@Severidad", SqlDbType.Int).Value = (object?)sqlEx?.Class ?? DBNull.Value;
+        cmd.Parameters.Add("@Linea", SqlDbType.Int).Value = (object?)sqlEx?.LineNumber ?? DBNull.Value;
+        string mensaje = ex.Message.Length > 2000 ? ex.Message[..2000] : ex.Message;
+        cmd.Parameters.Add("@Mensaje", SqlDbType.NVarChar, 2000).Value = mensaje;
+        await cmd.ExecuteNonQueryAsync();
+    }
+
     private static async Task ExigirExistenciaAsync(
         SqlConnection cn, SqlTransaction tx, string sql, int id, string error)
     {
