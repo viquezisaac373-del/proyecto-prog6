@@ -6,11 +6,12 @@ using System.Security.Claims;
 
 namespace ProyectoHospital.Controllers
 {
-    [Authorize(Roles = "Administrador,Medico,Médico,Secretaria")]
+    [Authorize(Roles = "Administrador,Medico,Médico,Secretaria,Recepcion")]
     public class CitasController : Controller
     {
         private const int CitasPorPagina = 20;
         private const int MaximoDiasAnticipacion = 365;
+        private const string RolesGestion = "Administrador,Secretaria,Recepcion";
 
         private readonly CitaRepository _citas;
         private readonly ILogger<CitasController> _logger;
@@ -103,7 +104,7 @@ namespace ProyectoHospital.Controllers
         }
 
         [HttpGet]
-        [Authorize(Roles = "Administrador,Secretaria")]
+        [Authorize(Roles = RolesGestion)]
         public async Task<IActionResult> Registrar()
         {
             var cita = new CitaRegistroViewModel
@@ -111,20 +112,22 @@ namespace ProyectoHospital.Controllers
                 Fecha = DateTime.Today.AddDays(1)
             };
 
-            return View(await ConstruirRegistroAsync(cita));
+            return Formulario("Registrar", "_Registrar", await ConstruirRegistroAsync(cita));
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrador,Secretaria")]
+        [Authorize(Roles = RolesGestion)]
         public async Task<IActionResult> Registrar([Bind(Prefix = "Cita")] CitaRegistroViewModel cita)
         {
-            ValidarRegistro(cita);
+            cita.Motivo = cita.Motivo?.Trim() ?? string.Empty;
+            ValidarTipo(cita.TipoCita);
+            cita.FechaHora = CombinarFechaHora(cita.Fecha, cita.Hora);
 
             if (!ModelState.IsValid)
-                return View(await ConstruirRegistroAsync(cita));
+                return Formulario("Registrar", "_Registrar", await ConstruirRegistroAsync(cita));
 
-            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int usuarioId))
+            if (!ObtenerUsuarioActual(out int usuarioId))
                 return Forbid();
 
             try
@@ -132,7 +135,10 @@ namespace ProyectoHospital.Controllers
                 int citaId = await _citas.RegistrarAsync(cita, usuarioId);
 
                 TempData["Exito"] =
-                    $"Cita #{citaId} registrada para el {cita.FechaHora.Value:dd/MM/yyyy} a las {cita.FechaHora.Value:HH:mm}.";
+                    $"Cita #{citaId} registrada para el {cita.FechaHora!.Value:dd/MM/yyyy} a las {cita.FechaHora.Value:HH:mm}.";
+
+                if (EsAjax())
+                    return Json(new { ok = true });
 
                 return RedirectToAction(nameof(Index), new
                 {
@@ -146,56 +152,155 @@ namespace ProyectoHospital.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al registrar la cita.");
-
-                try
-                {
-                    await _citas.RegistrarErrorAsync(usuarioId, "REGISTRAR_CITA", ex);
-                }
-                catch (Exception exBitacora)
-                {
-                    _logger.LogError(exBitacora, "No fue posible registrar el error en BitacoraErrores.");
-                }
-
+                await RegistrarErrorAsync(usuarioId, "REGISTRAR_CITA", ex);
                 ModelState.AddModelError(string.Empty,
                     "No fue posible registrar la cita. Intente de nuevo o contacte al administrador.");
             }
 
-            return View(await ConstruirRegistroAsync(cita));
-        }
-
-        private void ValidarRegistro(CitaRegistroViewModel cita)
-        {
-            cita.Motivo = cita.Motivo?.Trim() ?? string.Empty;
-
-            if (!CitasIndexViewModel.TiposRegistro.Contains(cita.TipoCita))
-                ModelState.AddModelError("Cita.TipoCita", "Seleccione un tipo de cita válido.");
-
-            cita.FechaHora = null;
-
-            if (!cita.Fecha.HasValue || string.IsNullOrWhiteSpace(cita.Hora))
-                return;
-
-            if (!TimeSpan.TryParseExact(cita.Hora, @"hh\:mm", null, out TimeSpan hora))
-            {
-                ModelState.AddModelError("Cita.Hora", "Seleccione una hora válida.");
-                return;
-            }
-
-            DateTime fecha = cita.Fecha.Value.Date.Add(hora);
-
-            if (fecha <= DateTime.Now)
-                ModelState.AddModelError("Cita.Hora", "La cita debe programarse en una fecha y hora futuras.");
-            else if (fecha.Date > DateTime.Today.AddDays(MaximoDiasAnticipacion))
-                ModelState.AddModelError("Cita.Fecha",
-                    $"La cita no puede programarse con más de {MaximoDiasAnticipacion} días de anticipación.");
-            else
-                cita.FechaHora = fecha;
+            return Formulario("Registrar", "_Registrar", await ConstruirRegistroAsync(cita));
         }
 
         [HttpGet]
-        [Authorize(Roles = "Administrador,Secretaria")]
-        public async Task<IActionResult> HorasDisponibles(int medicoId, DateTime? fecha, int? pacienteId)
+        [Authorize(Roles = RolesGestion)]
+        public async Task<IActionResult> Editar(int id)
+        {
+            var resumen = await _citas.ObtenerResumenAsync(id);
+
+            if (resumen is null)
+                return Aviso("La cita solicitada no existe.");
+
+            if (resumen.Estado != "Programada" || resumen.FechaHora <= DateTime.Now)
+                return Aviso("Solo se pueden modificar citas programadas cuya fecha no ha pasado.");
+
+            var cita = new CitaEdicionViewModel
+            {
+                CitaId = resumen.CitaId,
+                PacienteId = resumen.PacienteId,
+                Paciente = resumen.Paciente,
+                FechaHoraActual = resumen.FechaHora,
+                EmpleadoIdActual = resumen.EmpleadoId,
+                MedicoActual = resumen.Medico,
+                EmpleadoId = resumen.EmpleadoId,
+                Fecha = resumen.FechaHora.Date,
+                Hora = resumen.FechaHora.ToString("HH:mm"),
+                TipoCita = resumen.TipoCita,
+                Motivo = resumen.Motivo
+            };
+
+            return Formulario("Editar", "_Editar", await ConstruirEdicionAsync(cita));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = RolesGestion)]
+        public async Task<IActionResult> Editar([Bind(Prefix = "Cita")] CitaEdicionViewModel cita)
+        {
+            cita.Motivo = cita.Motivo?.Trim() ?? string.Empty;
+            cita.MotivoCambio = string.IsNullOrWhiteSpace(cita.MotivoCambio) ? null : cita.MotivoCambio.Trim();
+            ValidarTipo(cita.TipoCita);
+            cita.FechaHora = CombinarFechaHora(cita.Fecha, cita.Hora, permitirActual: cita.FechaHoraActual);
+
+            bool cambiaAgenda = cita.FechaHora.HasValue &&
+                (cita.FechaHora.Value != cita.FechaHoraActual || cita.EmpleadoId != cita.EmpleadoIdActual);
+
+            if (cambiaAgenda && cita.MotivoCambio is null)
+                ModelState.AddModelError("Cita.MotivoCambio", "Indique el motivo del cambio de fecha, hora o médico.");
+            else if (cita.MotivoCambio is { Length: < 5 })
+                ModelState.AddModelError("Cita.MotivoCambio", "El motivo del cambio debe tener al menos 5 caracteres.");
+
+            if (!ModelState.IsValid)
+                return Formulario("Editar", "_Editar", await ConstruirEdicionAsync(cita));
+
+            if (!ObtenerUsuarioActual(out int usuarioId))
+                return Forbid();
+
+            try
+            {
+                TempData["Exito"] = $"Cita #{cita.CitaId}: " + await _citas.ModificarAsync(cita, usuarioId);
+
+                if (EsAjax())
+                    return Json(new { ok = true });
+
+                return RedirectToAction(nameof(Index));
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                await RegistrarErrorAsync(usuarioId, "MODIFICAR_CITA", ex);
+                ModelState.AddModelError(string.Empty,
+                    "No fue posible modificar la cita. Intente de nuevo o contacte al administrador.");
+            }
+
+            return Formulario("Editar", "_Editar", await ConstruirEdicionAsync(cita));
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RolesGestion)]
+        public async Task<IActionResult> Cancelar(int id)
+        {
+            var resumen = await _citas.ObtenerResumenAsync(id);
+
+            if (resumen is null)
+                return Aviso("La cita solicitada no existe.");
+
+            if (resumen.Estado != "Programada" || resumen.FechaHora <= DateTime.Now)
+                return Aviso("Solo se pueden cancelar citas programadas cuya fecha no ha pasado.");
+
+            return Formulario("Cancelar", "_Cancelar", new CitaCancelacionViewModel
+            {
+                CitaId = resumen.CitaId,
+                Paciente = resumen.Paciente,
+                Medico = resumen.Medico,
+                FechaHora = resumen.FechaHora
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = RolesGestion)]
+        public async Task<IActionResult> Cancelar(CitaCancelacionViewModel cita)
+        {
+            cita.MotivoCancelacion = cita.MotivoCancelacion?.Trim() ?? string.Empty;
+
+            if (cita.MotivoCancelacion.Length is > 0 and < 5)
+                ModelState.AddModelError(nameof(cita.MotivoCancelacion), "El motivo debe tener entre 5 y 250 caracteres.");
+
+            if (!ModelState.IsValid)
+                return Formulario("Cancelar", "_Cancelar", cita);
+
+            if (!ObtenerUsuarioActual(out int usuarioId))
+                return Forbid();
+
+            try
+            {
+                await _citas.CancelarAsync(cita.CitaId, cita.MotivoCancelacion, usuarioId);
+                TempData["Exito"] = $"Cita #{cita.CitaId} cancelada. El horario quedó libre.";
+
+                if (EsAjax())
+                    return Json(new { ok = true });
+
+                return RedirectToAction(nameof(Index));
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                await RegistrarErrorAsync(usuarioId, "CANCELAR_CITA", ex);
+                ModelState.AddModelError(string.Empty,
+                    "No fue posible cancelar la cita. Intente de nuevo o contacte al administrador.");
+            }
+
+            return Formulario("Cancelar", "_Cancelar", cita);
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RolesGestion)]
+        public async Task<IActionResult> HorasDisponibles(int medicoId, DateTime? fecha, int? pacienteId, int? excluirCitaId)
         {
             if (medicoId <= 0 || !fecha.HasValue)
                 return Json(new HorasDisponiblesResultado { Mensaje = "Seleccione el médico y la fecha." });
@@ -211,7 +316,8 @@ namespace ProyectoHospital.Controllers
 
             try
             {
-                return Json(await _citas.ObtenerHorasDisponiblesAsync(medicoId, fecha.Value.Date, pacienteId));
+                return Json(await _citas.ObtenerHorasDisponiblesAsync(
+                    medicoId, fecha.Value.Date, pacienteId, excluirCitaId));
             }
             catch (Exception ex)
             {
@@ -221,6 +327,59 @@ namespace ProyectoHospital.Controllers
                     Mensaje = "No fue posible consultar las horas disponibles. Intente de nuevo."
                 });
             }
+        }
+
+        private IActionResult Formulario(string vista, string parcial, object modelo) =>
+            EsAjax() ? PartialView(parcial, modelo) : View(vista, modelo);
+
+        private IActionResult Aviso(string mensaje)
+        {
+            if (EsAjax())
+                return PartialView("_Aviso", mensaje);
+
+            TempData["Error"] = mensaje;
+            return RedirectToAction(nameof(Index));
+        }
+
+        private bool EsAjax() =>
+            string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.Ordinal);
+
+        private void ValidarTipo(string? tipo)
+        {
+            if (!CitasIndexViewModel.TiposRegistro.Contains(tipo))
+                ModelState.AddModelError("Cita.TipoCita", "Seleccione un tipo de cita válido.");
+        }
+
+        private DateTime? CombinarFechaHora(DateTime? fecha, string? hora, DateTime? permitirActual = null)
+        {
+            if (!fecha.HasValue || string.IsNullOrWhiteSpace(hora))
+                return null;
+
+            if (!TimeSpan.TryParseExact(hora, @"hh\:mm", null, out TimeSpan valor))
+            {
+                ModelState.AddModelError("Cita.Hora", "Seleccione una hora válida.");
+                return null;
+            }
+
+            DateTime resultado = fecha.Value.Date.Add(valor);
+
+            if (resultado == permitirActual)
+                return resultado;
+
+            if (resultado <= DateTime.Now)
+            {
+                ModelState.AddModelError("Cita.Hora", "La cita debe programarse en una fecha y hora futuras.");
+                return null;
+            }
+
+            if (resultado.Date > DateTime.Today.AddDays(MaximoDiasAnticipacion))
+            {
+                ModelState.AddModelError("Cita.Fecha",
+                    $"La cita no puede programarse con más de {MaximoDiasAnticipacion} días de anticipación.");
+                return null;
+            }
+
+            return resultado;
         }
 
         private async Task<CitaRegistroPaginaViewModel> ConstruirRegistroAsync(CitaRegistroViewModel cita)
@@ -242,12 +401,47 @@ namespace ProyectoHospital.Controllers
             return pagina;
         }
 
+        private async Task<CitaEdicionPaginaViewModel> ConstruirEdicionAsync(CitaEdicionViewModel cita)
+        {
+            var pagina = new CitaEdicionPaginaViewModel { Cita = cita };
+
+            try
+            {
+                pagina.Medicos = await _citas.ListarMedicosAsync(soloDisponibles: true);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al cargar los médicos para editar la cita.");
+                ModelState.AddModelError(string.Empty,
+                    "No fue posible cargar los médicos. Intente de nuevo más tarde.");
+            }
+
+            return pagina;
+        }
+
+        private async Task RegistrarErrorAsync(int usuarioId, string accion, Exception ex)
+        {
+            _logger.LogError(ex, "Error en la operación {Accion}.", accion);
+
+            try
+            {
+                await _citas.RegistrarErrorAsync(usuarioId, accion, ex);
+            }
+            catch (Exception exBitacora)
+            {
+                _logger.LogError(exBitacora, "No fue posible registrar el error en BitacoraErrores.");
+            }
+        }
+
         private bool PuedeGestionar() =>
-            User.IsInRole("Administrador") || User.IsInRole("Secretaria");
+            User.IsInRole("Administrador") || User.IsInRole("Secretaria") || User.IsInRole("Recepcion");
+
+        private bool ObtenerUsuarioActual(out int usuarioId) =>
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out usuarioId);
 
         private async Task<int?> ObtenerMedicoActualAsync()
         {
-            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int usuarioId))
+            if (!ObtenerUsuarioActual(out int usuarioId))
                 return null;
 
             return await _citas.ObtenerMedicoPorUsuarioAsync(usuarioId);

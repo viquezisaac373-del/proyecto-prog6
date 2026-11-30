@@ -1,6 +1,8 @@
 using Microsoft.Data.SqlClient;
 using ProyectoHospital.Models.ViewModels;
 using System.Data;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 
 namespace ProyectoHospital.Repositories
 {
@@ -42,6 +44,11 @@ namespace ProyectoHospital.Repositories
                 ["tipo"] = "c.TipoCita",
                 ["estado"] = "c.Estado"
             };
+
+        private static readonly JsonSerializerOptions OpcionesJson = new()
+        {
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
 
         private readonly string _connectionString;
 
@@ -166,7 +173,6 @@ namespace ProyectoHospital.Repositories
         public async Task<int> RegistrarAsync(CitaRegistroViewModel cita, int usuarioId)
         {
             DateTime inicio = cita.FechaHora!.Value;
-            int diaSemana = ((int)inicio.DayOfWeek + 6) % 7 + 1;
 
             await using var conexion = new SqlConnection(_connectionString);
             await conexion.OpenAsync();
@@ -176,71 +182,22 @@ namespace ProyectoHospital.Repositories
             {
                 await BloquearAsync(conexion, transaccion, $"Hospinomenal.Citas.Paciente.{cita.PacienteId}", "Exclusive");
                 await BloquearAsync(conexion, transaccion, $"Hospinomenal.Citas.Medico.{cita.EmpleadoId}", "Exclusive");
-                await BloquearAsync(conexion, transaccion, $"Hospinomenal.Disponibilidad.{cita.EmpleadoId}.{diaSemana}", "Shared");
+                await BloquearAsync(conexion, transaccion, $"Hospinomenal.Disponibilidad.{cita.EmpleadoId}.{DiaSemana(inicio)}", "Shared");
 
                 const string sqlPaciente = @"
-                    SELECT COUNT(1) FROM dbo.Pacientes
+                    SELECT CONCAT(Nombre, N' ', Apellidos) FROM dbo.Pacientes
                     WHERE PacienteId = @PacienteId AND Activo = 1;";
 
+                string paciente;
                 await using (var comando = new SqlCommand(sqlPaciente, conexion, transaccion))
                 {
                     comando.Parameters.Add("@PacienteId", SqlDbType.Int).Value = cita.PacienteId;
-                    if (Convert.ToInt32(await comando.ExecuteScalarAsync()) != 1)
-                        throw new InvalidOperationException("El paciente no existe o está inactivo.");
+                    paciente = await comando.ExecuteScalarAsync() as string
+                        ?? throw new InvalidOperationException("El paciente no existe o está inactivo.");
                 }
 
-                const string sqlMedico = @"
-                    SELECT DuracionCitaMin FROM dbo.Empleados
-                    WHERE EmpleadoId = @EmpleadoId AND Activo = 1 AND EsMedico = 1;";
-
-                int duracion;
-                await using (var comando = new SqlCommand(sqlMedico, conexion, transaccion))
-                {
-                    comando.Parameters.Add("@EmpleadoId", SqlDbType.Int).Value = cita.EmpleadoId;
-                    var valor = await comando.ExecuteScalarAsync();
-
-                    if (valor is null)
-                        throw new InvalidOperationException("El médico no existe, está inactivo o no es personal médico.");
-                    if (valor is DBNull || Convert.ToInt32(valor) <= 0)
-                        throw new InvalidOperationException("El médico no tiene una duración de cita válida.");
-
-                    duracion = Convert.ToInt32(valor);
-                }
-
-                DateTime fin = inicio.AddMinutes(duracion);
-                var franjas = await ObtenerFranjasAsync(conexion, transaccion, cita.EmpleadoId, diaSemana, inicio.Date, duracion);
-
-                if (franjas.Count == 0)
-                    throw new InvalidOperationException(
-                        "El médico no tiene horario disponible ese día. Revise los horarios médicos semanales.");
-
-                if (!franjas.Contains(inicio))
-                {
-                    DateTime? siguiente = franjas.Where(f => f > inicio).Select(f => (DateTime?)f).FirstOrDefault();
-                    throw new InvalidOperationException(siguiente is null
-                        ? "La hora está fuera del horario del médico."
-                        : $"La hora está fuera del horario del médico. Siguiente hora del horario: {siguiente:HH:mm}.");
-                }
-
-                var ocupadasPaciente = await ObtenerCitasActivasAsync(conexion, transaccion, "c.PacienteId = @Id", cita.PacienteId, inicio.Date);
-                var ocupadasMedico = await ObtenerCitasActivasAsync(conexion, transaccion, "c.EmpleadoId = @Id", cita.EmpleadoId, inicio.Date);
-
-                if (SeCruza(ocupadasPaciente, inicio, fin))
-                    throw new InvalidOperationException("El paciente ya tiene otra cita activa en ese horario.");
-
-                if (SeCruza(ocupadasMedico, inicio, fin))
-                {
-                    DateTime? proxima = franjas
-                        .Where(f => f > inicio
-                            && !SeCruza(ocupadasMedico, f, f.AddMinutes(duracion))
-                            && !SeCruza(ocupadasPaciente, f, f.AddMinutes(duracion)))
-                        .Select(f => (DateTime?)f)
-                        .FirstOrDefault();
-
-                    throw new InvalidOperationException(proxima is null
-                        ? "Horario ocupado. No hay más espacios disponibles ese día."
-                        : $"Horario ocupado. Próxima hora disponible: {proxima:HH:mm}.");
-                }
+                var medico = await ObtenerMedicoAsync(conexion, transaccion, cita.EmpleadoId);
+                await ValidarEspacioAsync(conexion, transaccion, cita.PacienteId, cita.EmpleadoId, medico.Duracion, inicio, null);
 
                 const string sqlInsertar = @"
                     INSERT INTO dbo.Citas
@@ -261,71 +218,240 @@ namespace ProyectoHospital.Repositories
                     citaId = Convert.ToInt32(await comando.ExecuteScalarAsync());
                 }
 
-                const string sqlAuditoria = @"
-                    INSERT INTO dbo.BitacoraAuditoria
-                        (UsuarioId, Accion, Tabla_Modificada, RegistroId, VNuevos, Objeto)
-                    VALUES
-                        (@UsuarioId, N'INSERT', N'Citas', @RegistroId, @Detalle, N'CitasController');";
-
-                await using (var comando = new SqlCommand(sqlAuditoria, conexion, transaccion))
+                await AuditarAsync(conexion, transaccion, usuarioId, "INSERT", citaId, null, new
                 {
-                    comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
-                    comando.Parameters.Add("@RegistroId", SqlDbType.NVarChar, 100).Value = citaId.ToString();
-                    comando.Parameters.Add("@Detalle", SqlDbType.NVarChar, -1).Value =
-                        $"PacienteId={cita.PacienteId}; EmpleadoId={cita.EmpleadoId}; " +
-                        $"Fecha={inicio:yyyy-MM-dd HH:mm}; Tipo={cita.TipoCita}";
-                    await comando.ExecuteNonQueryAsync();
-                }
+                    PacienteId = cita.PacienteId,
+                    EmpleadoId = cita.EmpleadoId,
+                    Fecha_Hora = inicio.ToString("yyyy-MM-dd HH:mm"),
+                    TipoCita = cita.TipoCita,
+                    Motivo = cita.Motivo.Trim()
+                });
+
+                var aviso = new DatosAviso(citaId, cita.PacienteId, paciente,
+                    cita.EmpleadoId, medico.Nombre, inicio, cita.EmpleadoId, medico.Nombre, inicio, null);
+                await NotificarAsync(conexion, transaccion, TipoAviso.Registro, aviso, usuarioId, usuarioId);
 
                 transaccion.Commit();
                 return citaId;
             }
-            catch (SqlException ex) when (ex.Number is 2601 or 2627)
+            catch (Exception ex)
             {
                 transaccion.Rollback();
-                throw new InvalidOperationException("El médico ya tiene una cita registrada en esa fecha y hora.", ex);
+                throw TraducirError(ex);
             }
-            catch (SqlException ex) when (ex.Number == 51020)
+        }
+
+        public async Task<CitaResumen?> ObtenerResumenAsync(int citaId)
+        {
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            return await ObtenerResumenAsync(conexion, null, citaId);
+        }
+
+        public async Task<string> ModificarAsync(CitaEdicionViewModel edicion, int usuarioId)
+        {
+            DateTime nueva = edicion.FechaHora!.Value;
+            var original = await ObtenerResumenAsync(edicion.CitaId)
+                ?? throw new InvalidOperationException("La cita no existe.");
+
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            using var transaccion = conexion.BeginTransaction(IsolationLevel.Serializable);
+
+            try
             {
-                transaccion.Rollback();
-                throw new InvalidOperationException("La cita requiere un médico activo.", ex);
+                await BloquearAsync(conexion, transaccion, $"Hospinomenal.Citas.Paciente.{original.PacienteId}", "Exclusive");
+                foreach (int id in new[] { original.EmpleadoId, edicion.EmpleadoId }.Distinct().OrderBy(id => id))
+                    await BloquearAsync(conexion, transaccion, $"Hospinomenal.Citas.Medico.{id}", "Exclusive");
+                await BloquearAsync(conexion, transaccion, $"Hospinomenal.Disponibilidad.{edicion.EmpleadoId}.{DiaSemana(nueva)}", "Shared");
+
+                var actual = await ObtenerResumenAsync(conexion, transaccion, edicion.CitaId)
+                    ?? throw new InvalidOperationException("La cita no existe.");
+
+                ValidarModificable(actual);
+
+                if (actual.FechaHora != edicion.FechaHoraActual || actual.EmpleadoId != edicion.EmpleadoIdActual)
+                    throw new InvalidOperationException(
+                        "Otra persona modificó esta cita mientras usted la editaba. Cierre y vuelva a abrirla.");
+
+                bool cambiaFecha = actual.FechaHora != nueva;
+                bool cambiaMedico = actual.EmpleadoId != edicion.EmpleadoId;
+                string motivo = edicion.Motivo.Trim();
+                bool cambiaDatos = actual.TipoCita != edicion.TipoCita || actual.Motivo != motivo;
+
+                if (!cambiaFecha && !cambiaMedico && !cambiaDatos)
+                    throw new InvalidOperationException("No se realizó ningún cambio en la cita.");
+
+                string? motivoCambio = edicion.MotivoCambio?.Trim();
+
+                if ((cambiaFecha || cambiaMedico) && string.IsNullOrWhiteSpace(motivoCambio))
+                    throw new InvalidOperationException("Indique el motivo del cambio de fecha, hora o médico.");
+
+                string medicoNuevo = actual.Medico;
+
+                if (cambiaFecha || cambiaMedico)
+                {
+                    if (nueva <= DateTime.Now)
+                        throw new InvalidOperationException("La cita debe programarse en una fecha y hora futuras.");
+
+                    var medico = await ObtenerMedicoAsync(conexion, transaccion, edicion.EmpleadoId);
+                    medicoNuevo = medico.Nombre;
+                    await ValidarEspacioAsync(conexion, transaccion, actual.PacienteId, edicion.EmpleadoId,
+                        medico.Duracion, nueva, actual.CitaId);
+                }
+
+                const string sqlActualizar = @"
+                    UPDATE dbo.Citas
+                    SET EmpleadoId = @EmpleadoId,
+                        Fecha_Hora = @FechaHora,
+                        TipoCita = @TipoCita,
+                        Motivo = @Motivo
+                    WHERE CitaId = @CitaId AND Estado = N'Programada';";
+
+                await using (var comando = new SqlCommand(sqlActualizar, conexion, transaccion))
+                {
+                    comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = actual.CitaId;
+                    comando.Parameters.Add("@EmpleadoId", SqlDbType.Int).Value = edicion.EmpleadoId;
+                    comando.Parameters.Add("@FechaHora", SqlDbType.DateTime2).Value = nueva;
+                    comando.Parameters.Add("@TipoCita", SqlDbType.NVarChar, 20).Value = edicion.TipoCita;
+                    comando.Parameters.Add("@Motivo", SqlDbType.NVarChar, 300).Value = motivo;
+
+                    if (await comando.ExecuteNonQueryAsync() != 1)
+                        throw new InvalidOperationException("No fue posible actualizar la cita.");
+                }
+
+                if (cambiaFecha)
+                {
+                    const string sqlHistorial = @"
+                        INSERT INTO dbo.ReagendamientosCitas
+                            (CitaId, FechaHoraAnterior, FechaHoraNueva, Motivo, UsuarioId)
+                        VALUES
+                            (@CitaId, @Anterior, @Nueva, @Motivo, @UsuarioId);";
+
+                    await using var comando = new SqlCommand(sqlHistorial, conexion, transaccion);
+                    comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = actual.CitaId;
+                    comando.Parameters.Add("@Anterior", SqlDbType.DateTime2).Value = actual.FechaHora;
+                    comando.Parameters.Add("@Nueva", SqlDbType.DateTime2).Value = nueva;
+                    comando.Parameters.Add("@Motivo", SqlDbType.NVarChar, 250).Value = motivoCambio!;
+                    comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
+                    await comando.ExecuteNonQueryAsync();
+                }
+
+                await AuditarAsync(conexion, transaccion, usuarioId, "UPDATE", actual.CitaId,
+                    new
+                    {
+                        EmpleadoId = actual.EmpleadoId,
+                        Fecha_Hora = actual.FechaHora.ToString("yyyy-MM-dd HH:mm"),
+                        TipoCita = actual.TipoCita,
+                        Motivo = actual.Motivo
+                    },
+                    new
+                    {
+                        EmpleadoId = edicion.EmpleadoId,
+                        Fecha_Hora = nueva.ToString("yyyy-MM-dd HH:mm"),
+                        TipoCita = edicion.TipoCita,
+                        Motivo = motivo,
+                        MotivoCambio = motivoCambio
+                    });
+
+                if (cambiaFecha || cambiaMedico)
+                {
+                    var aviso = new DatosAviso(actual.CitaId, actual.PacienteId, actual.Paciente,
+                        actual.EmpleadoId, actual.Medico, actual.FechaHora,
+                        edicion.EmpleadoId, medicoNuevo, nueva, motivoCambio);
+
+                    await NotificarAsync(conexion, transaccion,
+                        cambiaMedico ? TipoAviso.Reasignacion : TipoAviso.Reprogramacion,
+                        aviso, usuarioId, actual.UsuarioRegistroId);
+                }
+
+                transaccion.Commit();
+
+                return cambiaMedico ? "Cita reasignada correctamente."
+                    : cambiaFecha ? "Cita reprogramada correctamente."
+                    : "Cita actualizada correctamente.";
             }
-            catch
+            catch (Exception ex)
             {
                 transaccion.Rollback();
-                throw;
+                throw TraducirError(ex);
+            }
+        }
+
+        public async Task CancelarAsync(int citaId, string motivoCancelacion, int usuarioId)
+        {
+            var original = await ObtenerResumenAsync(citaId)
+                ?? throw new InvalidOperationException("La cita no existe.");
+
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            using var transaccion = conexion.BeginTransaction(IsolationLevel.Serializable);
+
+            try
+            {
+                await BloquearAsync(conexion, transaccion, $"Hospinomenal.Citas.Paciente.{original.PacienteId}", "Exclusive");
+                await BloquearAsync(conexion, transaccion, $"Hospinomenal.Citas.Medico.{original.EmpleadoId}", "Exclusive");
+
+                var actual = await ObtenerResumenAsync(conexion, transaccion, citaId)
+                    ?? throw new InvalidOperationException("La cita no existe.");
+
+                ValidarModificable(actual);
+
+                string motivo = motivoCancelacion.Trim();
+
+                const string sqlCancelar = @"
+                    UPDATE dbo.Citas
+                    SET Estado = N'Cancelada'
+                    WHERE CitaId = @CitaId AND Estado = N'Programada';";
+
+                await using (var comando = new SqlCommand(sqlCancelar, conexion, transaccion))
+                {
+                    comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+
+                    if (await comando.ExecuteNonQueryAsync() != 1)
+                        throw new InvalidOperationException("No fue posible cancelar la cita.");
+                }
+
+                await AuditarAsync(conexion, transaccion, usuarioId, "CANCELACION", citaId,
+                    new { Estado = actual.Estado },
+                    new { Estado = "Cancelada", MotivoCancelacion = motivo });
+
+                var aviso = new DatosAviso(actual.CitaId, actual.PacienteId, actual.Paciente,
+                    actual.EmpleadoId, actual.Medico, actual.FechaHora,
+                    actual.EmpleadoId, actual.Medico, actual.FechaHora, motivo);
+
+                await NotificarAsync(conexion, transaccion, TipoAviso.Cancelacion, aviso, usuarioId, actual.UsuarioRegistroId);
+
+                transaccion.Commit();
+            }
+            catch (Exception ex)
+            {
+                transaccion.Rollback();
+                throw TraducirError(ex);
             }
         }
 
         public async Task<HorasDisponiblesResultado> ObtenerHorasDisponiblesAsync(
-            int empleadoId, DateTime dia, int? pacienteId)
+            int empleadoId, DateTime dia, int? pacienteId, int? excluirCitaId)
         {
             var resultado = new HorasDisponiblesResultado();
-            int diaSemana = ((int)dia.DayOfWeek + 6) % 7 + 1;
 
             await using var conexion = new SqlConnection(_connectionString);
             await conexion.OpenAsync();
 
-            const string sqlMedico = @"
-                SELECT DuracionCitaMin FROM dbo.Empleados
-                WHERE EmpleadoId = @EmpleadoId AND Activo = 1 AND EsMedico = 1;";
+            (string Nombre, int Duracion) medico;
 
-            int duracion;
-            await using (var comando = new SqlCommand(sqlMedico, conexion))
+            try
             {
-                comando.Parameters.Add("@EmpleadoId", SqlDbType.Int).Value = empleadoId;
-                var valor = await comando.ExecuteScalarAsync();
-
-                if (valor is null or DBNull || Convert.ToInt32(valor) <= 0)
-                {
-                    resultado.Mensaje = "El médico no está disponible para citas.";
-                    return resultado;
-                }
-
-                duracion = Convert.ToInt32(valor);
+                medico = await ObtenerMedicoAsync(conexion, null, empleadoId);
+            }
+            catch (InvalidOperationException)
+            {
+                resultado.Mensaje = "El médico no está disponible para citas.";
+                return resultado;
             }
 
-            var franjas = await ObtenerFranjasAsync(conexion, null, empleadoId, diaSemana, dia.Date, duracion);
+            var franjas = await ObtenerFranjasAsync(conexion, null, empleadoId, DiaSemana(dia), dia.Date, medico.Duracion);
 
             if (franjas.Count == 0)
             {
@@ -333,17 +459,17 @@ namespace ProyectoHospital.Repositories
                 return resultado;
             }
 
-            var ocupadasMedico = await ObtenerCitasActivasAsync(conexion, null, "c.EmpleadoId = @Id", empleadoId, dia.Date);
+            var ocupadasMedico = await ObtenerCitasActivasAsync(conexion, null, "c.EmpleadoId = @Id", empleadoId, dia.Date, excluirCitaId);
             var ocupadasPaciente = pacienteId is > 0
-                ? await ObtenerCitasActivasAsync(conexion, null, "c.PacienteId = @Id", pacienteId.Value, dia.Date)
+                ? await ObtenerCitasActivasAsync(conexion, null, "c.PacienteId = @Id", pacienteId.Value, dia.Date, excluirCitaId)
                 : new List<(DateTime Inicio, DateTime Fin)>();
 
             DateTime ahora = DateTime.Now;
 
             resultado.Horas = franjas
                 .Where(f => f > ahora
-                    && !SeCruza(ocupadasMedico, f, f.AddMinutes(duracion))
-                    && !SeCruza(ocupadasPaciente, f, f.AddMinutes(duracion)))
+                    && !SeCruza(ocupadasMedico, f, f.AddMinutes(medico.Duracion))
+                    && !SeCruza(ocupadasPaciente, f, f.AddMinutes(medico.Duracion)))
                 .Select(f => f.ToString("HH:mm"))
                 .ToList();
 
@@ -361,7 +487,7 @@ namespace ProyectoHospital.Repositories
                 VALUES
                     (@UsuarioId, @Accion, N'CitasController', @Numero, @Severidad, @Linea, @Mensaje);";
 
-            var sqlEx = ex as SqlException;
+            var sqlEx = (ex as SqlException) ?? (ex.InnerException as SqlException);
 
             await using var conexion = new SqlConnection(_connectionString);
             await conexion.OpenAsync();
@@ -376,6 +502,288 @@ namespace ProyectoHospital.Repositories
                 ex.Message.Length <= 2000 ? ex.Message : ex.Message[..2000];
 
             await comando.ExecuteNonQueryAsync();
+        }
+
+        private static int DiaSemana(DateTime fecha) => ((int)fecha.DayOfWeek + 6) % 7 + 1;
+
+        private static void ValidarModificable(CitaResumen cita)
+        {
+            if (cita.Estado != "Programada")
+                throw new InvalidOperationException(
+                    $"Solo se pueden modificar o cancelar citas programadas. Esta cita está {CitasIndexViewModel.TextoEstado(cita.Estado).ToLower()}.");
+
+            if (cita.FechaHora <= DateTime.Now)
+                throw new InvalidOperationException("No se pueden modificar ni cancelar citas cuya fecha ya pasó.");
+        }
+
+        private static Exception TraducirError(Exception ex) => ex switch
+        {
+            SqlException sql when sql.Number is 2601 or 2627 =>
+                new InvalidOperationException("El médico ya tiene una cita registrada en esa fecha y hora.", ex),
+            SqlException sql when sql.Number == 51020 =>
+                new InvalidOperationException("La cita requiere un médico activo.", ex),
+            SqlException sql when sql.Number >= 50000 =>
+                new InvalidOperationException(sql.Message, ex),
+            _ => ex
+        };
+
+        private static async Task<CitaResumen?> ObtenerResumenAsync(
+            SqlConnection conexion, SqlTransaction? transaccion, int citaId)
+        {
+            const string sql = @"
+                SELECT c.CitaId, c.PacienteId, CONCAT(p.Nombre, N' ', p.Apellidos),
+                       c.EmpleadoId, CONCAT(e.Nombre, N' ', e.Apellidos),
+                       c.Fecha_Hora, c.TipoCita, c.Motivo, c.Estado, c.UsuarioRegistroId
+                FROM dbo.Citas c WITH (UPDLOCK, HOLDLOCK)
+                JOIN dbo.Pacientes p ON p.PacienteId = c.PacienteId
+                JOIN dbo.Empleados e ON e.EmpleadoId = c.EmpleadoId
+                WHERE c.CitaId = @CitaId;";
+
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+
+            await using var lector = await comando.ExecuteReaderAsync();
+
+            if (!await lector.ReadAsync())
+                return null;
+
+            return new CitaResumen
+            {
+                CitaId = lector.GetInt32(0),
+                PacienteId = lector.GetInt32(1),
+                Paciente = lector.GetString(2),
+                EmpleadoId = lector.GetInt32(3),
+                Medico = lector.GetString(4),
+                FechaHora = lector.GetDateTime(5),
+                TipoCita = lector.GetString(6),
+                Motivo = lector.GetString(7),
+                Estado = lector.GetString(8),
+                UsuarioRegistroId = lector.IsDBNull(9) ? null : lector.GetInt32(9)
+            };
+        }
+
+        private static async Task<(string Nombre, int Duracion)> ObtenerMedicoAsync(
+            SqlConnection conexion, SqlTransaction? transaccion, int empleadoId)
+        {
+            const string sql = @"
+                SELECT CONCAT(Nombre, N' ', Apellidos), DuracionCitaMin
+                FROM dbo.Empleados
+                WHERE EmpleadoId = @EmpleadoId AND Activo = 1 AND EsMedico = 1;";
+
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@EmpleadoId", SqlDbType.Int).Value = empleadoId;
+
+            await using var lector = await comando.ExecuteReaderAsync();
+
+            if (!await lector.ReadAsync())
+                throw new InvalidOperationException("El médico no existe, está inactivo o no es personal médico.");
+
+            if (lector.IsDBNull(1) || Convert.ToInt32(lector.GetValue(1)) <= 0)
+                throw new InvalidOperationException("El médico no tiene una duración de cita válida.");
+
+            return (lector.GetString(0), Convert.ToInt32(lector.GetValue(1)));
+        }
+
+        private static async Task ValidarEspacioAsync(
+            SqlConnection conexion, SqlTransaction transaccion,
+            int pacienteId, int empleadoId, int duracion, DateTime inicio, int? excluirCitaId)
+        {
+            DateTime fin = inicio.AddMinutes(duracion);
+            var franjas = await ObtenerFranjasAsync(conexion, transaccion, empleadoId, DiaSemana(inicio), inicio.Date, duracion);
+
+            if (franjas.Count == 0)
+                throw new InvalidOperationException(
+                    "El médico no tiene horario disponible ese día. Revise los horarios médicos semanales.");
+
+            if (!franjas.Contains(inicio))
+            {
+                DateTime? siguiente = franjas.Where(f => f > inicio).Select(f => (DateTime?)f).FirstOrDefault();
+                throw new InvalidOperationException(siguiente is null
+                    ? "La hora está fuera del horario del médico."
+                    : $"La hora está fuera del horario del médico. Siguiente hora del horario: {siguiente:HH:mm}.");
+            }
+
+            var ocupadasPaciente = await ObtenerCitasActivasAsync(conexion, transaccion, "c.PacienteId = @Id", pacienteId, inicio.Date, excluirCitaId);
+            var ocupadasMedico = await ObtenerCitasActivasAsync(conexion, transaccion, "c.EmpleadoId = @Id", empleadoId, inicio.Date, excluirCitaId);
+
+            if (SeCruza(ocupadasPaciente, inicio, fin))
+                throw new InvalidOperationException("El paciente ya tiene otra cita activa en ese horario.");
+
+            if (SeCruza(ocupadasMedico, inicio, fin))
+            {
+                DateTime? proxima = franjas
+                    .Where(f => f > inicio
+                        && !SeCruza(ocupadasMedico, f, f.AddMinutes(duracion))
+                        && !SeCruza(ocupadasPaciente, f, f.AddMinutes(duracion)))
+                    .Select(f => (DateTime?)f)
+                    .FirstOrDefault();
+
+                throw new InvalidOperationException(proxima is null
+                    ? "Horario ocupado. No hay más espacios disponibles ese día."
+                    : $"Horario ocupado. Próxima hora disponible: {proxima:HH:mm}.");
+            }
+        }
+
+        private static async Task AuditarAsync(
+            SqlConnection conexion, SqlTransaction transaccion, int usuarioId,
+            string accion, int citaId, object? anteriores, object nuevos)
+        {
+            const string sql = @"
+                INSERT INTO dbo.BitacoraAuditoria
+                    (UsuarioId, Accion, Tabla_Modificada, RegistroId, VAnteriores, VNuevos, Objeto)
+                VALUES
+                    (@UsuarioId, @Accion, N'Citas', @RegistroId, @Anteriores, @Nuevos, N'CitasController');";
+
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
+            comando.Parameters.Add("@Accion", SqlDbType.NVarChar, 100).Value = accion;
+            comando.Parameters.Add("@RegistroId", SqlDbType.NVarChar, 100).Value = citaId.ToString();
+            comando.Parameters.Add("@Anteriores", SqlDbType.NVarChar, -1).Value =
+                anteriores is null ? DBNull.Value : JsonSerializer.Serialize(anteriores, OpcionesJson);
+            comando.Parameters.Add("@Nuevos", SqlDbType.NVarChar, -1).Value = JsonSerializer.Serialize(nuevos, OpcionesJson);
+            await comando.ExecuteNonQueryAsync();
+        }
+
+        private enum TipoAviso { Registro, Reprogramacion, Reasignacion, Cancelacion }
+
+        private sealed record DatosAviso(
+            int CitaId, int PacienteId, string Paciente,
+            int EmpleadoAnteriorId, string MedicoAnterior, DateTime FechaAnterior,
+            int EmpleadoNuevoId, string MedicoNuevo, DateTime FechaNueva, string? Motivo);
+
+        private static async Task NotificarAsync(
+            SqlConnection conexion, SqlTransaction transaccion, TipoAviso tipo,
+            DatosAviso a, int actorId, int? registranteId)
+        {
+            string cuando(DateTime f) => $"{f:dd/MM/yyyy} a las {f:HH:mm}";
+            string motivo = string.IsNullOrWhiteSpace(a.Motivo)
+                ? string.Empty
+                : " Motivo: " + a.Motivo.Trim().TrimEnd('.') + ".";
+            string antes = cuando(a.FechaAnterior);
+            string ahora = cuando(a.FechaNueva);
+
+            var destinatarios = new Dictionary<int, string>();
+
+            void Agregar(IEnumerable<int> usuarios, string mensaje)
+            {
+                foreach (int usuario in usuarios)
+                    destinatarios.TryAdd(usuario, mensaje);
+            }
+
+            var medicosNuevos = await UsuariosDeMedicoAsync(conexion, transaccion, a.EmpleadoNuevoId);
+            var medicosAnteriores = tipo == TipoAviso.Reasignacion
+                ? await UsuariosDeMedicoAsync(conexion, transaccion, a.EmpleadoAnteriorId)
+                : new List<int>();
+            var clientes = await UsuariosDeClientesAsync(conexion, transaccion, a.PacienteId);
+            var registrante = registranteId.HasValue ? new[] { registranteId.Value } : Array.Empty<int>();
+
+            switch (tipo)
+            {
+                case TipoAviso.Registro:
+                    Agregar(new[] { actorId },
+                        $"Registro realizado: cita #{a.CitaId} para {a.Paciente} con {a.MedicoNuevo} el {ahora}.");
+                    Agregar(medicosNuevos,
+                        $"Nueva cita #{a.CitaId} en su agenda: {a.Paciente} el {ahora}.");
+                    Agregar(registrante,
+                        $"La cita #{a.CitaId} que usted registró para {a.Paciente} quedó programada con {a.MedicoNuevo} el {ahora}.");
+                    Agregar(clientes,
+                        $"Se programó una cita para {a.Paciente} con {a.MedicoNuevo} el {ahora}.");
+                    break;
+
+                case TipoAviso.Reprogramacion:
+                    Agregar(new[] { actorId },
+                        $"Reprogramación realizada: cita #{a.CitaId} de {a.Paciente} con {a.MedicoNuevo} del {antes} al {ahora}.{motivo}");
+                    Agregar(medicosNuevos,
+                        $"La cita #{a.CitaId} de {a.Paciente} en su agenda fue reprogramada del {antes} al {ahora}.{motivo}");
+                    Agregar(registrante,
+                        $"La cita #{a.CitaId} que usted registró para {a.Paciente} fue reprogramada del {antes} al {ahora}.{motivo}");
+                    Agregar(clientes,
+                        $"La cita de {a.Paciente} con {a.MedicoNuevo} fue reprogramada del {antes} al {ahora}.{motivo}");
+                    break;
+
+                case TipoAviso.Reasignacion:
+                    Agregar(new[] { actorId },
+                        $"Reasignación realizada: cita #{a.CitaId} de {a.Paciente}, antes con {a.MedicoAnterior} el {antes}, ahora con {a.MedicoNuevo} el {ahora}.{motivo}");
+                    Agregar(medicosAnteriores,
+                        $"La cita #{a.CitaId} de {a.Paciente} del {antes} fue reasignada a {a.MedicoNuevo}. Ya no está en su agenda.{motivo}");
+                    Agregar(medicosNuevos,
+                        $"Se le asignó la cita #{a.CitaId} de {a.Paciente} el {ahora}.{motivo}");
+                    Agregar(registrante,
+                        $"La cita #{a.CitaId} que usted registró para {a.Paciente} fue reasignada: antes con {a.MedicoAnterior} el {antes}, ahora con {a.MedicoNuevo} el {ahora}.{motivo}");
+                    Agregar(clientes,
+                        $"La cita de {a.Paciente} ahora será con {a.MedicoNuevo} el {ahora} (antes con {a.MedicoAnterior} el {antes}).{motivo}");
+                    break;
+
+                case TipoAviso.Cancelacion:
+                    Agregar(new[] { actorId },
+                        $"Cancelación realizada: cita #{a.CitaId} de {a.Paciente} con {a.MedicoAnterior} del {antes}.{motivo}");
+                    Agregar(medicosNuevos,
+                        $"La cita #{a.CitaId} de {a.Paciente} del {antes} fue cancelada y se liberó de su agenda.{motivo}");
+                    Agregar(registrante,
+                        $"La cita #{a.CitaId} que usted registró para {a.Paciente} del {antes} fue cancelada.{motivo}");
+                    Agregar(clientes,
+                        $"La cita de {a.Paciente} con {a.MedicoAnterior} del {antes} fue cancelada.{motivo}");
+                    break;
+            }
+
+            const string sql = @"
+                INSERT INTO dbo.BitacoraNotificaciones
+                    (PacienteId, CitaId, Mensaje, EstadoEnvio, UsuarioDestinoId)
+                VALUES
+                    (@PacienteId, @CitaId, @Mensaje, N'Pendiente', @UsuarioDestinoId);";
+
+            foreach (var (usuario, mensaje) in destinatarios)
+            {
+                await using var comando = new SqlCommand(sql, conexion, transaccion);
+                comando.Parameters.Add("@PacienteId", SqlDbType.Int).Value = a.PacienteId;
+                comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = a.CitaId;
+                comando.Parameters.Add("@Mensaje", SqlDbType.NVarChar, 2000).Value =
+                    mensaje.Length <= 2000 ? mensaje : mensaje[..2000];
+                comando.Parameters.Add("@UsuarioDestinoId", SqlDbType.Int).Value = usuario;
+                await comando.ExecuteNonQueryAsync();
+            }
+        }
+
+        private static async Task<List<int>> UsuariosDeMedicoAsync(
+            SqlConnection conexion, SqlTransaction transaccion, int empleadoId)
+        {
+            const string sql = @"
+                SELECT UsuarioId FROM dbo.Usuarios
+                WHERE EmpleadoId = @Id AND Activo = 1;";
+
+            return await ListarIdsAsync(conexion, transaccion, sql, empleadoId);
+        }
+
+        private static async Task<List<int>> UsuariosDeClientesAsync(
+            SqlConnection conexion, SqlTransaction transaccion, int pacienteId)
+        {
+            const string sql = @"
+                IF OBJECT_ID(N'dbo.UsuarioCliente', N'U') IS NOT NULL
+                    EXEC sys.sp_executesql N'
+                        SELECT DISTINCT uc.UsuarioId
+                        FROM dbo.ClientePaciente cp
+                        JOIN dbo.UsuarioCliente uc ON uc.ClienteId = cp.ClienteId
+                        JOIN dbo.Usuarios u ON u.UsuarioId = uc.UsuarioId AND u.Activo = 1
+                        WHERE cp.PacienteId = @Id;',
+                        N'@Id INT', @Id = @Id;";
+
+            return await ListarIdsAsync(conexion, transaccion, sql, pacienteId);
+        }
+
+        private static async Task<List<int>> ListarIdsAsync(
+            SqlConnection conexion, SqlTransaction transaccion, string sql, int id)
+        {
+            var ids = new List<int>();
+
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@Id", SqlDbType.Int).Value = id;
+
+            await using var lector = await comando.ExecuteReaderAsync();
+
+            while (await lector.ReadAsync())
+                ids.Add(lector.GetInt32(0));
+
+            return ids;
         }
 
         private static async Task BloquearAsync(
@@ -428,13 +836,15 @@ namespace ProyectoHospital.Repositories
         }
 
         private static async Task<List<(DateTime Inicio, DateTime Fin)>> ObtenerCitasActivasAsync(
-            SqlConnection conexion, SqlTransaction? transaccion, string condicion, int id, DateTime dia)
+            SqlConnection conexion, SqlTransaction? transaccion, string condicion,
+            int id, DateTime dia, int? excluirCitaId)
         {
             string sql = $@"
                 SELECT c.Fecha_Hora, ISNULL(NULLIF(e.DuracionCitaMin, 0), 1440)
                 FROM dbo.Citas c WITH (UPDLOCK, HOLDLOCK)
                 JOIN dbo.Empleados e ON e.EmpleadoId = c.EmpleadoId
                 WHERE {condicion}
+                  AND (@Excluir IS NULL OR c.CitaId <> @Excluir)
                   AND c.Estado IN (N'Programada', N'EnEspera', N'EnAtencion')
                   AND c.Fecha_Hora >= DATEADD(DAY, -1, @Dia)
                   AND c.Fecha_Hora < DATEADD(DAY, 2, @Dia);";
@@ -444,6 +854,7 @@ namespace ProyectoHospital.Repositories
             await using var comando = new SqlCommand(sql, conexion, transaccion);
             comando.Parameters.Add("@Id", SqlDbType.Int).Value = id;
             comando.Parameters.Add("@Dia", SqlDbType.DateTime2).Value = dia;
+            comando.Parameters.Add("@Excluir", SqlDbType.Int).Value = (object?)excluirCitaId ?? DBNull.Value;
 
             await using var lector = await comando.ExecuteReaderAsync();
 

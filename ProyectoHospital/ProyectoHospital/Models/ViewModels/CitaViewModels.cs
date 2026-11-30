@@ -24,6 +24,8 @@ namespace ProyectoHospital.Models.ViewModels
         public string? Especialidad { get; set; }
 
         public DateTime FechaHoraFin => FechaHora.AddMinutes(DuracionMin);
+
+        public bool EsModificable => Estado == "Programada" && FechaHora > DateTime.Now;
     }
 
     public class FiltroCitas
@@ -74,6 +76,77 @@ namespace ProyectoHospital.Models.ViewModels
         [Required(ErrorMessage = "Indique el motivo de la cita.")]
         [StringLength(300, MinimumLength = 5, ErrorMessage = "El motivo debe tener entre 5 y 300 caracteres.")]
         public string Motivo { get; set; } = string.Empty;
+    }
+
+    public class CitaResumen
+    {
+        public int CitaId { get; set; }
+        public int PacienteId { get; set; }
+        public string Paciente { get; set; } = string.Empty;
+        public int EmpleadoId { get; set; }
+        public string Medico { get; set; } = string.Empty;
+        public DateTime FechaHora { get; set; }
+        public string TipoCita { get; set; } = string.Empty;
+        public string Motivo { get; set; } = string.Empty;
+        public string Estado { get; set; } = string.Empty;
+        public int? UsuarioRegistroId { get; set; }
+    }
+
+    public class CitaEdicionViewModel
+    {
+        public int CitaId { get; set; }
+        public string Paciente { get; set; } = string.Empty;
+        public int PacienteId { get; set; }
+        public DateTime FechaHoraActual { get; set; }
+        public int EmpleadoIdActual { get; set; }
+        public string MedicoActual { get; set; } = string.Empty;
+
+        [Display(Name = "Médico")]
+        [Range(1, int.MaxValue, ErrorMessage = "Seleccione un médico.")]
+        public int EmpleadoId { get; set; }
+
+        [Display(Name = "Fecha")]
+        [Required(ErrorMessage = "Indique la fecha de la cita.")]
+        [DataType(DataType.Date)]
+        public DateTime? Fecha { get; set; }
+
+        [Display(Name = "Hora")]
+        [Required(ErrorMessage = "Seleccione una hora disponible.")]
+        public string? Hora { get; set; }
+
+        [Display(Name = "Tipo de cita")]
+        [Required(ErrorMessage = "Seleccione el tipo de cita.")]
+        public string TipoCita { get; set; } = "Consulta";
+
+        [Display(Name = "Motivo de la cita")]
+        [Required(ErrorMessage = "Indique el motivo de la cita.")]
+        [StringLength(300, MinimumLength = 5, ErrorMessage = "El motivo debe tener entre 5 y 300 caracteres.")]
+        public string Motivo { get; set; } = string.Empty;
+
+        [Display(Name = "Motivo del cambio")]
+        [StringLength(250, ErrorMessage = "El motivo del cambio no puede superar los 250 caracteres.")]
+        public string? MotivoCambio { get; set; }
+
+        public DateTime? FechaHora { get; set; }
+    }
+
+    public class CitaEdicionPaginaViewModel
+    {
+        public CitaEdicionViewModel Cita { get; set; } = new();
+        public List<OpcionCita> Medicos { get; set; } = new();
+    }
+
+    public class CitaCancelacionViewModel
+    {
+        public int CitaId { get; set; }
+        public string Paciente { get; set; } = string.Empty;
+        public string Medico { get; set; } = string.Empty;
+        public DateTime FechaHora { get; set; }
+
+        [Display(Name = "Motivo de la cancelación")]
+        [Required(ErrorMessage = "Indique el motivo de la cancelación.")]
+        [StringLength(250, MinimumLength = 5, ErrorMessage = "El motivo debe tener entre 5 y 250 caracteres.")]
+        public string MotivoCancelacion { get; set; } = string.Empty;
     }
 
     public class HorasDisponiblesResultado

@@ -17,7 +17,7 @@
             <a class="btn btn-outline-primary" href="@(Context.Request.Path + Context.Request.QueryString)">Actualizar</a>
             @if (Model.PuedeRegistrar)
             {
-                <a class="btn btn-primary" asp-action="Registrar">Nueva cita</a>
+                <a class="btn btn-primary" asp-action="Registrar" data-modal-url="@Url.Action("Registrar")">Nueva cita</a>
             }
         </div>
     </div>
@@ -25,6 +25,11 @@
     @if (TempData["Exito"] is string exito)
     {
         <div class="alert alert-success" role="status">@exito</div>
+    }
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-warning" role="alert">@error</div>
     }
 
     <div class="card shadow-sm citas-card">
@@ -140,6 +145,10 @@
                                         Estado <span class="citas-flecha">@Model.Flecha("estado")</span>
                                     </a>
                                 </th>
+                                @if (Model.PuedeRegistrar)
+                                {
+                                    <th class="text-end">Acciones</th>
+                                }
                             </tr>
                         </thead>
                         <tbody>
@@ -175,6 +184,22 @@
                                             @CitasIndexViewModel.TextoEstado(c.Estado)
                                         </span>
                                     </td>
+                                    @if (Model.PuedeRegistrar)
+                                    {
+                                        <td class="text-end text-nowrap">
+                                            @if (c.EsModificable)
+                                            {
+                                                <a class="btn btn-outline-primary btn-sm" asp-action="Editar" asp-route-id="@c.CitaId"
+                                                   data-modal-url="@Url.Action("Editar", new { id = c.CitaId })">Editar</a>
+                                                <a class="btn btn-outline-danger btn-sm" asp-action="Cancelar" asp-route-id="@c.CitaId"
+                                                   data-modal-url="@Url.Action("Cancelar", new { id = c.CitaId })">Cancelar</a>
+                                            }
+                                            else
+                                            {
+                                                <span class="small text-muted">—</span>
+                                            }
+                                        </td>
+                                    }
                                 </tr>
                             }
                         </tbody>
@@ -211,3 +236,23 @@
         </nav>
     }
 </div>
+
+@if (Model.PuedeRegistrar)
+{
+    <div class="modal fade" id="modalCita" tabindex="-1" aria-labelledby="modalCitaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content citas-modal">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="modalCitaTitulo">Cita</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" data-modal-cuerpo></div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/citas.js" asp-append-version="true"></script>
+}
