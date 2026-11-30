@@ -1,0 +1,91 @@
+@model ProyectoHospital.Models.ViewModels.VentaNuevaPaginaViewModel
+@{ ViewData["Title"] = "Registrar venta"; }
+<div class="container my-4">
+    <h1 class="h3">Registrar pedido de venta</h1>
+    <div class="alert alert-warning">Los porcentajes de descuento e impuesto deben corresponder a reglas aplicables verificadas por el operador.
+    Este sistema genera un <strong>comprobante interno</strong>, no una factura electrónica.</div>
+    <form asp-action="Nueva" method="post" asp-antiforgery="true" class="border rounded bg-white p-3">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label asp-for="Formulario.ClienteId" class="form-label">Cliente registrado</label>
+                <select asp-for="Formulario.ClienteId" class="form-select" required>
+                    <option value="0">Seleccione cliente...</option>
+                    @foreach(var c in Model.Clientes) { <option value="@c.Id">@c.Etiqueta</option> }
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Formulario.EmpleadoId" class="form-label">Empleado que atiende</label>
+                <select asp-for="Formulario.EmpleadoId" class="form-select" required>
+                    <option value="0">Seleccione empleado...</option>
+                    @foreach(var e in Model.Empleados) { <option value="@e.Id">@e.Etiqueta</option> }
+                </select>
+            </div>
+        </div>
+        <h2 class="h5">Productos</h2>
+        <p class="small text-muted">Seleccione hasta seis productos distintos. No se reservan unidades hasta confirmar el pago.</p>
+        @for(int i=0; i<Model.Formulario.Lineas.Count; i++)
+        {
+            <div class="row g-2 mb-2 linea-venta">
+                <div class="col-md-9">
+                    <select asp-for="Formulario.Lineas[i].InventarioId" class="form-select producto-venta">
+                        <option value="0">Sin producto</option>
+                        @foreach(var p in Model.Productos)
+                        {
+                            <option value="@p.InventarioId" data-precio="@p.Precio.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                @p.Nombre — @p.Codigo — ₡@p.Precio.ToString("N2") — stock: @p.Stock
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <input asp-for="Formulario.Lineas[i].Cantidad" class="form-control cantidad-venta"
+                           type="number" min="1" max="10000"/>
+                </div>
+            </div>
+        }
+        <div class="row g-3 mt-3">
+            <div class="col-md-4">
+                <label asp-for="Formulario.DescuentoPct" class="form-label">Descuento (%)</label>
+                <input asp-for="Formulario.DescuentoPct" class="form-control" type="number" step="0.01" min="0" max="100" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Formulario.ImpuestoPct" class="form-label">Impuesto (%)</label>
+                <input asp-for="Formulario.ImpuestoPct" class="form-control" type="number" step="0.01" min="0" max="100" />
+            </div>
+            <div class="col-md-4">
+                <label for="ventaTotal" class="form-label">Total estimado</label>
+                <div class="form-control bg-light" id="ventaTotal">₡0,00</div>
+            </div>
+        </div>
+        <p class="small text-muted mt-2">El cálculo definitivo utiliza los precios existentes en SQL Server cuando se guarda el pedido.</p>
+        <button type="submit" class="btn btn-primary mt-2">Guardar pedido pendiente</button>
+        <a asp-action="Index" class="btn btn-outline-secondary mt-2">Cancelar</a>
+    </form>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+    (() => {
+        const money = new Intl.NumberFormat("es-CR",{style:"currency",currency:"CRC",minimumFractionDigits:2});
+        function actualizar() {
+            let subtotal = 0;
+            document.querySelectorAll(".linea-venta").forEach(fila => {
+                const select=fila.querySelector(".producto-venta");
+                const precio=Number(select.selectedOptions[0]?.dataset.precio||0);
+                const cantidad=Number(fila.querySelector(".cantidad-venta").value||0);
+                if(Number.isFinite(precio)&&Number.isFinite(cantidad)&&cantidad>0) subtotal+=precio*cantidad;
+            });
+            const descuento=Number(document.getElementById("Formulario_DescuentoPct").value||0);
+            const impuesto=Number(document.getElementById("Formulario_ImpuestoPct").value||0);
+            const d=Math.round(subtotal*descuento)/100;
+            const neto=subtotal-d;
+            document.getElementById("ventaTotal").textContent=money.format(neto+Math.round(neto*impuesto)/100);
+        }
+        const formulario=document.querySelector("form");
+        formulario.addEventListener("change",actualizar);
+        formulario.addEventListener("input",actualizar);
+        actualizar();
+    })();
+    </script>
+}

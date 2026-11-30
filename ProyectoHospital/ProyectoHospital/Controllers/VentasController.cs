@@ -1,0 +1,121 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using ProyectoHospital.Models.ViewModels;
+using ProyectoHospital.Repositories;
+using System.Security.Claims;
+
+namespace ProyectoHospital.Controllers;
+
+[Authorize(Roles = "Administrador,Secretaria,Recepcion")]
+public sealed class VentasController : Controller
+{
+    private readonly VentaRepository _repo;
+    private readonly ILogger<VentasController> _log;
+    public VentasController(VentaRepository repo, ILogger<VentasController> log) { _repo = repo; _log = log; }
+
+    [HttpGet]
+    public async Task<IActionResult> Index()
+    {
+        try { return View(await _repo.ListarAsync()); }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Fallo de consulta de ventas.");
+            ViewData["Error"] = "No fue posible consultar las ventas.";
+            return View(new List<VentaResumen>());
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Nueva() => View(await FormularioAsync(new VentaNuevaViewModel()));
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Nueva([Bind(Prefix = "Formulario")] VentaNuevaViewModel form)
+    {
+        if (ModelState.IsValid)
+        {
+            if (!Actor(out int actor)) return Forbid();
+            try
+            {
+                int id = await _repo.CrearAsync(form, actor);
+                TempData["Exito"] = $"Pedido #{id} registrado pendiente de pago; aún no descuenta inventario.";
+                return RedirectToAction(nameof(Detalle), new { id });
+            }
+            catch (InvalidOperationException ex) { ModelState.AddModelError("", ex.Message); }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "Error al registrar venta.");
+                ModelState.AddModelError("", "No se pudo registrar el pedido. Revise los datos e intente nuevamente.");
+            }
+        }
+        return View(await FormularioAsync(form));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Detalle(int id)
+    {
+        if (id < 1) return NotFound();
+        try
+        {
+            var venta = await _repo.DetalleAsync(id);
+            return venta is null ? NotFound() : View(venta);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "No se pudo consultar venta {VentaId}.", id);
+            TempData["Error"] = "No se pudo consultar la venta.";
+            return RedirectToAction(nameof(Index));
+        }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cobrar(int id, string metodoPago)
+    {
+        if (!Actor(out int actor)) return Forbid();
+        try
+        {
+            await _repo.CobrarAsync(id, metodoPago, actor);
+            TempData["Exito"] = "Pago registrado, comprobante interno generado e inventario descontado.";
+        }
+        catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
+        catch (SqlException ex)
+        {
+            _log.LogWarning(ex, "Error al confirmar venta {VentaId}.", id);
+            TempData["Error"] = ex.Number switch
+            {
+                51038 => "No hay existencias suficientes.",
+                51036 => "La venta contiene productos inactivos, no vendibles o vencidos.",
+                51037 => "Ya hay salidas de inventario vinculadas a esta venta.",
+                51022 or 51023 => "Esta venta ya no está pendiente.",
+                _ => "No se pudo confirmar la venta. Compruebe la configuración de facturación en SQL Server."
+            };
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Fallo al confirmar venta.");
+            TempData["Error"] = "No se pudo confirmar el pago.";
+        }
+        return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Anular(int id)
+    {
+        if (!Actor(out int actor)) return Forbid();
+        try { await _repo.AnularAsync(id, actor); TempData["Exito"] = "Pedido pendiente anulado."; }
+        catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
+        catch (Exception ex) { _log.LogError(ex, "Error al anular venta."); TempData["Error"] = "No se pudo anular."; }
+        return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    private bool Actor(out int id) =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out id) && id > 0;
+
+    private async Task<VentaNuevaPaginaViewModel> FormularioAsync(VentaNuevaViewModel form) =>
+        new() {
+            Formulario = form,
+            Clientes = await _repo.ClientesAsync(),
+            Empleados = await _repo.EmpleadosAsync(),
+            Productos = await _repo.ProductosAsync()
+        };
+}

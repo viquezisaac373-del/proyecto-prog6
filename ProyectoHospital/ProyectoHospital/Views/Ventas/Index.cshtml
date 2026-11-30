@@ -1,0 +1,28 @@
+@model List<ProyectoHospital.Models.ViewModels.VentaResumen>
+@{ ViewData["Title"] = "Ventas internas"; }
+<div class="container my-4">
+    <div class="d-flex justify-content-between flex-wrap align-items-center mb-3 gap-2">
+        <div><h1 class="h3">Ventas y comprobantes internos</h1>
+            <p class="text-muted">Registro de pedidos, pagos recibidos y movimientos de inventario.</p></div>
+        <a asp-action="Nueva" class="btn btn-primary">Registrar nueva venta</a>
+    </div>
+    <div class="alert alert-info">No procesa dinero mediante pasarela ni genera factura electrónica autorizada.</div>
+    @if (TempData["Error"] is string e) { <div class="alert alert-warning">@e</div> }
+    @if (ViewData["Error"] is string error) { <div class="alert alert-danger">@error</div> }
+    <div class="table-responsive border rounded bg-white">
+        <table class="table table-striped mb-0 align-middle">
+            <thead><tr><th>ID</th><th>Fecha</th><th>Cliente</th><th>Empleado</th><th>Estado</th><th>Comprobante interno</th><th></th></tr></thead>
+            <tbody>
+            @foreach(var v in Model)
+            {
+                <tr><td>#@v.VentaId</td><td>@v.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@v.Cliente</td><td>@v.Empleado</td><td>@v.Estado</td>
+                    <td>@(v.FacturaInterna ?? "—")</td>
+                    <td><a asp-action="Detalle" asp-route-id="@v.VentaId" class="btn btn-sm btn-outline-primary">Ver</a></td></tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.Count == 0) { <p class="p-3 mb-0">Sin registros para mostrar.</p> }
+    </div>
+    <p class="small text-muted mt-2">Se muestran las últimas 100 ventas.</p>
+</div>
