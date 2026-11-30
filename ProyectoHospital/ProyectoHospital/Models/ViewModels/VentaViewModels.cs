@@ -71,6 +71,15 @@ public sealed class ConfigurarProductoVentaViewModel
     public bool Vendible { get; set; }
 }
 
+// Datos de la pantalla única de ventas: operaciones por ventanas modales.
+public sealed class VentasPanelViewModel
+{
+    public List<VentaResumen> Ventas { get; set; } = new();
+    public VentaNuevaPaginaViewModel NuevaVenta { get; set; } = new();
+    public List<ProductoVentaConfiguracion> Inventario { get; set; } = new();
+    public bool DatosDisponibles { get; set; } = true;
+}
+
 public sealed class VentaResumen
 {
     public int VentaId { get; set; }
