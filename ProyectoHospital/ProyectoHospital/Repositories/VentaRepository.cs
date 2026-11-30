@@ -185,7 +185,8 @@ SELECT @@ROWCOUNT;";
             }
 
             await AuditarAsync(cn, tx, actorId, form.InventarioId, "UPDATE",
-                $"Inventario #{form.InventarioId}: Vendible={form.Vendible}; PrecioVenta={form.PrecioVenta:0.00}.");
+                $"Inventario #{form.InventarioId}: Vendible={form.Vendible}; PrecioVenta={form.PrecioVenta:0.00}.",
+                "Inventario");
             tx.Commit();
         }
         catch
@@ -470,15 +471,17 @@ VALUES (@Usuario,@Accion,N'VentasController',@Numero,@Severidad,@Linea,@Mensaje)
     }
 
     private static async Task AuditarAsync(
-        SqlConnection cn, SqlTransaction tx, int actor, int ventaId, string accion, string detalle)
+        SqlConnection cn, SqlTransaction tx, int actor, int ventaId, string accion,
+        string detalle, string tabla = "Ventas")
     {
         const string sql = @"
 INSERT INTO dbo.BitacoraAuditoria
     (UsuarioId, Accion, Tabla_Modificada, RegistroId, VNuevos, Objeto)
-VALUES (@Actor,@Accion,N'Ventas',@Registro,@Detalle,N'VentasController');";
+VALUES (@Actor,@Accion,@Tabla,@Registro,@Detalle,N'VentasController');";
         using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.Add("@Actor", SqlDbType.Int).Value = actor;
         cmd.Parameters.Add("@Accion", SqlDbType.NVarChar, 100).Value = accion;
+        cmd.Parameters.Add("@Tabla", SqlDbType.NVarChar, 100).Value = tabla;
         cmd.Parameters.Add("@Registro", SqlDbType.NVarChar, 100).Value = ventaId.ToString();
         cmd.Parameters.Add("@Detalle", SqlDbType.NVarChar, -1).Value = detalle;
         await cmd.ExecuteNonQueryAsync();
