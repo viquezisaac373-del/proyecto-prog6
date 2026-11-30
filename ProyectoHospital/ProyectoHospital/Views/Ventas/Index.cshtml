@@ -1,34 +1,216 @@
-@model List<ProyectoHospital.Models.ViewModels.VentaResumen>
-@{ ViewData["Title"] = "Ventas internas"; }
-<div class="container my-4">
-    <div class="d-flex justify-content-between flex-wrap align-items-center mb-3 gap-2">
-        <div><h1 class="h3">Ventas y comprobantes internos</h1>
-            <p class="text-muted">Registro de pedidos, pagos recibidos y movimientos de inventario.</p></div>
-        <div class="d-flex flex-wrap gap-2">
+@model ProyectoHospital.Models.ViewModels.VentasPanelViewModel
+@{
+    ViewData["Title"] = "Ventas y comprobantes";
+}
+<div class="container my-4" data-ventas-panel data-detalle-url="@Url.Action("Detalle", "Ventas")">
+    <div class="d-flex justify-content-between flex-wrap align-items-center gap-3 mb-3">
+        <div>
+            <h1 class="h3 mb-1">Ventas y comprobantes internos</h1>
+            <p class="text-muted mb-0">Pedidos, registro de pagos y movimientos de inventario.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-imprimir">
             @if (User.IsInRole("Administrador"))
             {
-                <a asp-action="Productos" class="btn btn-outline-primary">Configurar productos vendibles</a>
+                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
+                        data-bs-target="#ventasCatalogoModal" disabled="@(!Model.DatosDisponibles)">
+                    Clasificar productos
+                </button>
             }
-            <a asp-action="Nueva" class="btn btn-primary">Registrar nueva venta</a>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal"
+                    data-bs-target="#ventasNuevaModal" disabled="@(!Model.DatosDisponibles)">
+                Registrar venta
+            </button>
         </div>
     </div>
-    <div class="alert alert-info">No procesa dinero mediante pasarela ni genera factura electrónica autorizada.</div>
-    @if (TempData["Error"] is string e) { <div class="alert alert-warning">@e</div> }
-    @if (ViewData["Error"] is string error) { <div class="alert alert-danger">@error</div> }
+
+    <div class="alert alert-info small">
+        Los artículos de <strong>uso interno</strong> no se ofrecen al público.
+        Solo se pueden vender los artículos <strong>habilitados para venta</strong> con precio y existencias disponibles.
+        El pago se registra para fines académicos: no se ejecutan cobros bancarios ni se emite factura electrónica.
+    </div>
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success" role="status">@exito</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-warning" role="alert">@error</div>
+    }
+    @if (ViewData["Error"] is string errorCarga)
+    {
+        <div class="alert alert-danger" role="alert">@errorCarga</div>
+    }
+
     <div class="table-responsive border rounded bg-white">
-        <table class="table table-striped mb-0 align-middle">
-            <thead><tr><th>ID</th><th>Fecha</th><th>Cliente</th><th>Empleado</th><th>Estado</th><th>Comprobante interno</th><th></th></tr></thead>
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr><th>ID</th><th>Fecha</th><th>Cliente</th><th>Empleado</th><th>Estado</th><th>Comprobante</th><th class="no-imprimir">Acción</th></tr>
+            </thead>
             <tbody>
-            @foreach(var v in Model)
-            {
-                <tr><td>#@v.VentaId</td><td>@v.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
-                    <td>@v.Cliente</td><td>@v.Empleado</td><td>@v.Estado</td>
-                    <td>@(v.FacturaInterna ?? "—")</td>
-                    <td><a asp-action="Detalle" asp-route-id="@v.VentaId" class="btn btn-sm btn-outline-primary">Ver</a></td></tr>
-            }
+                @foreach (var venta in Model.Ventas)
+                {
+                    <tr>
+                        <td>#@venta.VentaId</td>
+                        <td>@venta.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@venta.Cliente</td>
+                        <td>@venta.Empleado</td>
+                        <td>@venta.Estado</td>
+                        <td>@(venta.FacturaInterna ?? "—")</td>
+                        <td class="no-imprimir">
+                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                    data-venta-id="@venta.VentaId">Ver detalle</button>
+                        </td>
+                    </tr>
+                }
             </tbody>
         </table>
-        @if (Model.Count == 0) { <p class="p-3 mb-0">Sin registros para mostrar.</p> }
+        @if (Model.Ventas.Count == 0)
+        {
+            <p class="p-3 mb-0">No hay ventas registradas.</p>
+        }
     </div>
-    <p class="small text-muted mt-2">Se muestran las últimas 100 ventas.</p>
+    <p class="small text-muted mt-2">Se muestran hasta las últimas 100 ventas.</p>
 </div>
+
+<div class="modal fade" id="ventasNuevaModal" tabindex="-1" aria-labelledby="ventasNuevaModalTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="ventasNuevaModalTitulo">Registrar pedido de venta</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <partial name="_NuevaVentaModalForm" model="Model.NuevaVenta" />
+        </div>
+    </div>
+</div>
+
+@if (User.IsInRole("Administrador"))
+{
+    <div class="modal fade" id="ventasCatalogoModal" tabindex="-1" aria-labelledby="ventasCatalogoModalTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="ventasCatalogoModalTitulo">Clasificar productos del inventario</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">
+                        <strong>Uso interno:</strong> material reservado para las actividades del hospital, no aparece en ventas.
+                        <strong>Habilitado para venta:</strong> puede comprarse por clientes si tiene precio positivo, está activo,
+                        no está vencido y hay existencias.
+                        Un artículo habilitado para venta también puede utilizarse internamente mediante los movimientos de inventario.
+                    </p>
+                    <div class="alert alert-info small">
+                        Registrar un abastecimiento aumenta las existencias; clasificar un producto no cambia el stock.
+                        Los cambios quedan registrados en la bitácora.
+                    </div>
+                    <div class="alert alert-danger d-none" role="alert" data-catalogo-error></div>
+                    <div class="alert alert-success d-none" role="status" data-catalogo-exito></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr><th>Producto</th><th>Stock</th><th>Condición</th><th>Precio de venta</th><th>Clasificación</th><th>Acción</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var producto in Model.Inventario)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@producto.Nombre</strong>
+                                            <span class="d-block small text-muted">@producto.Codigo (#@producto.InventarioId)</span>
+                                        </td>
+                                        <td>@producto.StockActual</td>
+                                        <td>
+                                            @if (producto.Activo)
+                                            {
+                                                <span class="badge bg-success">Activo</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary">Inactivo</span>
+                                            }
+                                        </td>
+                                        <td colspan="3">
+                                            <form asp-controller="Ventas" asp-action="ConfigurarProducto" method="post"
+                                                  asp-antiforgery="true" data-producto-form class="row g-2 align-items-end">
+                                                <input type="hidden" name="InventarioId" value="@producto.InventarioId" />
+                                                <div class="col-md-4">
+                                                    <label class="visually-hidden" for="precio-panel-@producto.InventarioId">Precio de @producto.Nombre</label>
+                                                    <input id="precio-panel-@producto.InventarioId" name="PrecioVenta"
+                                                           type="number" step="0.01" min="0" max="9999999999999.99"
+                                                           value="@producto.PrecioVenta.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                           class="form-control form-control-sm" disabled="@(!producto.Activo)" required />
+                                                </div>
+                                                <div class="col-md-5">
+                                                    <label class="visually-hidden" for="tipo-panel-@producto.InventarioId">Destino de @producto.Nombre</label>
+                                                    <select id="tipo-panel-@producto.InventarioId" name="Vendible"
+                                                            class="form-select form-select-sm" disabled="@(!producto.Activo)">
+                                                        <option value="false" selected="@(!producto.Vendible)">Uso interno — no vendible</option>
+                                                        <option value="true" selected="@producto.Vendible">Habilitado para venta</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <button type="submit" class="btn btn-sm btn-primary w-100"
+                                                            disabled="@(!producto.Activo)">Guardar</button>
+                                                </div>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        @if (Model.Inventario.Count == 0)
+                        {
+                            <p class="small text-muted">No hay artículos registrados. Utilice Proveedores para registrar entradas al inventario.</p>
+                        }
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="modal fade" id="ventasDetalleModal" tabindex="-1" aria-labelledby="ventasDetalleModalTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" id="ventasDetalleContenido">
+            <div class="modal-body">Cargando pedido...</div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @@media print {
+        body.venta-imprimir > header,
+        body.venta-imprimir > main,
+        body.venta-imprimir > footer,
+        body.venta-imprimir .modal-backdrop,
+        body.venta-imprimir .no-imprimir,
+        body.venta-imprimir #ventasDetalleModal .modal-header,
+        body.venta-imprimir #ventasDetalleModal .modal-footer {
+            display: none !important;
+        }
+        body.venta-imprimir #ventasDetalleModal {
+            display: block !important;
+            position: static !important;
+            overflow: visible !important;
+        }
+        body.venta-imprimir #ventasDetalleModal .modal-dialog {
+            max-width: none !important;
+            margin: 0 !important;
+            transform: none !important;
+        }
+        body.venta-imprimir #ventasDetalleModal .modal-content {
+            border: 0 !important;
+            box-shadow: none !important;
+        }
+        body.venta-imprimir #ventasDetalleModal .modal-body {
+            overflow: visible !important;
+        }
+    }
+</style>
+@section Scripts {
+    <script src="~/js/ventas-panel.js" asp-append-version="true"></script>
+}
