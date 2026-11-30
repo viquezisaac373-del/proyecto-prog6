@@ -24,6 +24,22 @@
         </div>
         <h2 class="h5">Productos</h2>
         <p class="small text-muted">Seleccione hasta seis productos distintos. No se reservan unidades hasta confirmar el pago.</p>
+        @if (Model.Productos.Count == 0)
+        {
+            <div class="alert alert-info">
+                Actualmente no hay productos disponibles para vender. Deben estar activos, habilitados para venta,
+                tener precio mayor que cero y existencias positivas.
+                @if (User.IsInRole("Administrador"))
+                {
+                    <a asp-action="Productos" class="alert-link">Configurar productos vendibles</a>
+                    <span>y registrar las entradas de inventario desde Proveedores.</span>
+                }
+                else
+                {
+                    <span>Solicite a un administrador habilitar el catálogo y registrar existencias.</span>
+                }
+            </div>
+        }
         @for(int i=0; i<Model.Formulario.Lineas.Count; i++)
         {
             <div class="row g-2 mb-2 linea-venta">
@@ -59,7 +75,7 @@
             </div>
         </div>
         <p class="small text-muted mt-2">El cálculo definitivo utiliza los precios existentes en SQL Server cuando se guarda el pedido.</p>
-        <button type="submit" class="btn btn-primary mt-2">Guardar pedido pendiente</button>
+        <button type="submit" class="btn btn-primary mt-2" disabled="@(Model.Productos.Count == 0)">Guardar pedido pendiente</button>
         <a asp-action="Index" class="btn btn-outline-secondary mt-2">Cancelar</a>
     </form>
 </div>
@@ -73,7 +89,9 @@
             document.querySelectorAll(".linea-venta").forEach(fila => {
                 const select=fila.querySelector(".producto-venta");
                 const precio=Number(select.selectedOptions[0]?.dataset.precio||0);
-                const cantidad=Number(fila.querySelector(".cantidad-venta").value||0);
+                const cantidadInput=fila.querySelector(".cantidad-venta");
+                cantidadInput.disabled = select.value === "0";
+                const cantidad=Number(cantidadInput.value||0);
                 if(Number.isFinite(precio)&&Number.isFinite(cantidad)&&cantidad>0) subtotal+=precio*cantidad;
             });
             const descuento=Number(document.getElementById("Formulario_DescuentoPct").value||0);
