@@ -24,13 +24,17 @@
                     </a>
                 </li>
                 @if (User.IsInRole("Administrador") || User.IsInRole("Medico") ||
-                     User.IsInRole("Médico") || User.IsInRole("Secretaria"))
+                     User.IsInRole("Médico") || User.IsInRole("Secretaria") || User.IsInRole("Recepcion"))
                 {
                     <li class="nav-item">
                         <a class="nav-link" asp-controller="Modulos" asp-action="Index">
                             Módulos
                         </a>
                     </li>
+                }
+                @if (User.IsInRole("Administrador") || User.IsInRole("Secretaria") || User.IsInRole("Recepcion"))
+                {
+                    <li class="nav-item"><a class="nav-link" asp-controller="Ventas" asp-action="Index">Ventas</a></li>
                 }
                 @if (User.IsInRole("Administrador"))
                 {

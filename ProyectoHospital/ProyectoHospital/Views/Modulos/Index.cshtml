@@ -16,6 +16,16 @@
     </div>
 
     <div class="row g-3">
+        @if (esAdmin || User.IsInRole("Secretaria") || User.IsInRole("Recepcion"))
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Ventas internas</h2>
+                    <p>Registrar pedidos, pagos recibidos, comprobantes internos y salida de inventario.</p>
+                    <a asp-controller="Ventas" asp-action="Index" class="btn btn-primary mt-auto">Gestionar ventas</a>
+                </div>
+            </div>
+        }
         @if (esAdmin)
         {
             <div class="col-md-4">
