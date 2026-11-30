@@ -118,6 +118,83 @@ ORDER BY i.Nombre_del_Producto, i.InventarioId;";
         return lista;
     }
 
+    // Administración del catálogo vendible. No altera existencias ni crea movimientos.
+    public async Task<List<ProductoVentaConfiguracion>> ListarConfiguracionProductosAsync()
+    {
+        const string sql = @"
+SELECT i.InventarioId, i.Codigo, i.Nombre_del_Producto, i.Activo,
+       i.Vendible, i.PrecioVenta, COALESCE(s.StockActual, 0)
+FROM dbo.Inventario AS i
+LEFT JOIN dbo.vw_StockInventario AS s ON s.InventarioId = i.InventarioId
+ORDER BY i.Nombre_del_Producto, i.InventarioId;";
+        var lista = new List<ProductoVentaConfiguracion>();
+        await using var cn = new SqlConnection(_cadena);
+        await cn.OpenAsync();
+        using var cmd = new SqlCommand(sql, cn);
+        using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync())
+        {
+            lista.Add(new ProductoVentaConfiguracion
+            {
+                InventarioId = rd.GetInt32(0),
+                Codigo = rd.GetString(1),
+                Nombre = rd.GetString(2),
+                Activo = rd.GetBoolean(3),
+                Vendible = rd.GetBoolean(4),
+                PrecioVenta = rd.GetDecimal(5),
+                StockActual = Convert.ToInt64(rd.GetValue(6))
+            });
+        }
+        return lista;
+    }
+
+    public async Task ConfigurarProductoAsync(ConfigurarProductoVentaViewModel form, int actorId)
+    {
+        if (form.InventarioId <= 0 || actorId <= 0 ||
+            form.PrecioVenta < 0m || form.PrecioVenta > 9999999999999.99m ||
+            decimal.Round(form.PrecioVenta, 2) != form.PrecioVenta)
+            throw new InvalidOperationException("Indique un producto y un precio válidos (máximo dos decimales).");
+        if (form.Vendible && form.PrecioVenta <= 0m)
+            throw new InvalidOperationException("Un artículo vendible requiere precio de venta mayor que cero.");
+
+        await using var cn = new SqlConnection(_cadena);
+        await cn.OpenAsync();
+        using var tx = cn.BeginTransaction(IsolationLevel.Serializable);
+        try
+        {
+            await ExigirExistenciaAsync(cn, tx,
+                @"SELECT COUNT(1) FROM dbo.Usuarios WITH (UPDLOCK, HOLDLOCK)
+                  WHERE UsuarioId=@Id AND Activo=1;",
+                actorId, "La sesión del administrador ya no está activa.");
+
+            const string sql = @"
+UPDATE dbo.Inventario
+SET Vendible=@Vendible, PrecioVenta=@Precio
+WHERE InventarioId=@Id AND Activo=1;
+SELECT @@ROWCOUNT;";
+            using (var cmd = new SqlCommand(sql, cn, tx))
+            {
+                cmd.Parameters.Add("@Id", SqlDbType.Int).Value = form.InventarioId;
+                cmd.Parameters.Add("@Vendible", SqlDbType.Bit).Value = form.Vendible;
+                var precio = cmd.Parameters.Add("@Precio", SqlDbType.Decimal);
+                precio.Precision = 15;
+                precio.Scale = 2;
+                precio.Value = form.PrecioVenta;
+                if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 1)
+                    throw new InvalidOperationException("El producto no existe o está inactivo.");
+            }
+
+            await AuditarAsync(cn, tx, actorId, form.InventarioId, "UPDATE",
+                $"Inventario #{form.InventarioId}: Vendible={form.Vendible}; PrecioVenta={form.PrecioVenta:0.00}.");
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+    }
+
     public async Task<int> CrearAsync(VentaNuevaViewModel form, int actorId, bool esAdministrador)
     {
         if (form.ClienteId <= 0 || form.EmpleadoId <= 0 ||
