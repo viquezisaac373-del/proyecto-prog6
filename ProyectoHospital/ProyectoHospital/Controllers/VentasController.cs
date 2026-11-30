@@ -45,6 +45,7 @@ public sealed class VentasController : Controller
             catch (Exception ex)
             {
                 _log.LogError(ex, "Error al registrar venta.");
+                await AuditarErrorAsync(actor, "CREAR_VENTA", ex);
                 ModelState.AddModelError("", "No se pudo registrar el pedido. Revise los datos e intente nuevamente.");
             }
         }
@@ -81,6 +82,7 @@ public sealed class VentasController : Controller
         catch (SqlException ex)
         {
             _log.LogWarning(ex, "Error al confirmar venta {VentaId}.", id);
+            await AuditarErrorAsync(actor, "COBRAR_VENTA", ex);
             TempData["Error"] = ex.Number switch
             {
                 51038 => "No hay existencias suficientes.",
@@ -93,6 +95,7 @@ public sealed class VentasController : Controller
         catch (Exception ex)
         {
             _log.LogError(ex, "Fallo al confirmar venta.");
+            await AuditarErrorAsync(actor, "COBRAR_VENTA", ex);
             TempData["Error"] = "No se pudo confirmar el pago.";
         }
         return RedirectToAction(nameof(Detalle), new { id });
@@ -104,8 +107,17 @@ public sealed class VentasController : Controller
         if (!Actor(out int actor)) return Forbid();
         try { await _repo.AnularAsync(id, actor); TempData["Exito"] = "Pedido pendiente anulado."; }
         catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
-        catch (Exception ex) { _log.LogError(ex, "Error al anular venta."); TempData["Error"] = "No se pudo anular."; }
+        catch (Exception ex) { _log.LogError(ex, "Error al anular venta."); await AuditarErrorAsync(actor, "ANULAR_VENTA", ex); TempData["Error"] = "No se pudo anular."; }
         return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    private async Task AuditarErrorAsync(int actor, string accion, Exception ex)
+    {
+        try { await _repo.RegistrarErrorAsync(actor, accion, ex); }
+        catch (Exception falloBitacora)
+        {
+            _log.LogError(falloBitacora, "No fue posible registrar el error de ventas en BitacoraErrores.");
+        }
     }
 
     private bool Actor(out int id) =>
