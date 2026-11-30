@@ -79,6 +79,18 @@ ORDER BY Nombre, Apellidos, EmpleadoId;";
         return lista;
     }
 
+    public async Task<int?> EmpleadoDeUsuarioAsync(int usuarioId)
+    {
+        const string sql = @"
+SELECT EmpleadoId FROM dbo.Usuarios WHERE UsuarioId=@Id AND Activo=1;";
+        await using var cn = new SqlConnection(_cadena);
+        await cn.OpenAsync();
+        using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.Add("@Id", SqlDbType.Int).Value = usuarioId;
+        object? valor = await cmd.ExecuteScalarAsync();
+        return valor is null or DBNull ? null : Convert.ToInt32(valor);
+    }
+
     public async Task<List<ProductoVentaOpcion>> ProductosAsync()
     {
         const string sql = @"
@@ -106,7 +118,7 @@ ORDER BY i.Nombre_del_Producto, i.InventarioId;";
         return lista;
     }
 
-    public async Task<int> CrearAsync(VentaNuevaViewModel form, int actorId)
+    public async Task<int> CrearAsync(VentaNuevaViewModel form, int actorId, bool esAdministrador)
     {
         if (form.ClienteId <= 0 || form.EmpleadoId <= 0 ||
             form.DescuentoPct is < 0m or > 100m ||
@@ -135,6 +147,18 @@ ORDER BY i.Nombre_del_Producto, i.InventarioId;";
             await ExigirExistenciaAsync(cn, tx,
                 @"SELECT COUNT(1) FROM dbo.Usuarios WITH (UPDLOCK, HOLDLOCK)
                   WHERE UsuarioId=@Id AND Activo=1;", actorId, "La sesión del operador ya no está activa.");
+            if (!esAdministrador)
+            {
+                const string sqlActorEmpleado = @"
+SELECT EmpleadoId FROM dbo.Usuarios WITH (UPDLOCK, HOLDLOCK)
+WHERE UsuarioId=@Id AND Activo=1;";
+                using var cmdActor = new SqlCommand(sqlActorEmpleado, cn, tx);
+                cmdActor.Parameters.Add("@Id", SqlDbType.Int).Value = actorId;
+                object? vinculo = await cmdActor.ExecuteScalarAsync();
+                if (vinculo is null or DBNull || Convert.ToInt32(vinculo) != form.EmpleadoId)
+                    throw new InvalidOperationException(
+                        "Solo puede registrar ventas asociadas a su propio empleado activo.");
+            }
             await ExigirExistenciaAsync(cn, tx,
                 @"SELECT COUNT(1) FROM dbo.Empleados WITH (UPDLOCK, HOLDLOCK)
                   WHERE EmpleadoId=@Id AND Activo=1;", form.EmpleadoId, "Seleccione un empleado activo.");
