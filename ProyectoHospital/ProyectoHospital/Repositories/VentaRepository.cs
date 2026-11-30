@@ -24,7 +24,7 @@ public sealed class VentaRepository
         const string sql = @"
 SELECT TOP (100) v.VentaId, v.Fecha_Venta, v.Estado, v.NumeroFactura,
        COALESCE(d.NombreFacturacion, N'Sin cliente vinculado'),
-       CASE WHEN v.Origen=N'Portal' THEN N'Portal de clientes'
+       CASE WHEN v.EmpleadoId IS NULL THEN N'Portal de clientes'
             ELSE CONCAT(e.Nombre, N' ', e.Apellidos) END
 FROM dbo.Ventas v
 LEFT JOIN dbo.Empleados e ON e.EmpleadoId = v.EmpleadoId
@@ -392,7 +392,7 @@ SELECT v.VentaId, v.Fecha_Venta, v.Estado, v.NumeroFactura,
        v.MetodoPago, v.FechaFactura, v.DescuentoPct, v.ImpuestoPct,
        COALESCE(d.NombreFacturacion, N'Sin cliente vinculado'),
        d.IdentificacionFacturacion,
-       CASE WHEN v.Origen=N'Portal' THEN N'Portal de clientes'
+       CASE WHEN v.EmpleadoId IS NULL THEN N'Portal de clientes'
             ELSE CONCAT(e.Nombre, N' ', e.Apellidos) END
 FROM dbo.Ventas v
 LEFT JOIN dbo.Empleados e ON e.EmpleadoId=v.EmpleadoId
