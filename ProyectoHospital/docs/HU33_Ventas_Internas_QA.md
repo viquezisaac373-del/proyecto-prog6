@@ -23,6 +23,28 @@ Rama de desarrollo: `feat/hu33-ventas-comprobante-20261129` (parte de `develop`)
 - No crea clientes nuevos, no emite notas de crédito ni devoluciones, no maneja múltiples tasas de IVA por línea o descuentos complejos.
 - No da por garantizada la consistencia de modificaciones de inventario de **otros** módulos concurrentes; se deben probar casos de carrera con compras y ajustes.
 
+## Decisiones de UX y clasificación del inventario (29/11/2026)
+
+- En `/Ventas` se mantiene una sola pantalla de trabajo. **Registrar venta**, **Ver detalle / cobrar / anular / imprimir** y **Clasificar productos** utilizan ventanas modales Bootstrap; el navegador permanece en la ruta del panel. Los cambios se tramitan mediante peticiones asíncronas con el token antifalsificación emitido por MVC.
+- En lugar de duplicar inventarios, se reutiliza `dbo.Inventario.Vendible`: `0` significa **uso interno / no vendible**; `1` significa **habilitado para venta al público**. Esta marca regula la venta, no impide que un artículo vendible pueda destinarse a consumo interno mediante `SalidaUsoMedico`. Se preserva un único stock físico por producto. No es una categoría fiscal.
+- Clasificar o cambiar el precio no crea movimientos de inventario ni modifica precios ya guardados en los pedidos; requiere rol Administrador y genera bitácora.
+- El catálogo de venta requiere, además de `Vendible = 1`, producto activo, precio positivo, fecha no vencida y stock mayor que cero.
+- Las rutas MVC antiguas `/Ventas/Nueva`, `/Ventas/Detalle/{id}` y `/Ventas/Productos` permanecen como alternativas técnicas/degradación, pero los botones del panel ya no navegan a ellas para la interacción habitual.
+- La captura del cliente muestra el patrón deseado de diálogo modal para editar datos. Esta historia aplica ese patrón solo al módulo de Ventas; la adaptación de Usuarios y demás módulos debe planificarse en sus respectivas historias de interfaz.
+- **WCF/CoreWCF**: la rama HU25 tiene un intermediario SOAP de horarios, pero la HU33 todavía usa `VentaRepository` directamente desde MVC; esto no se declara como migración WCF terminada.
+
+### Pruebas de aceptación de los modales (pendientes de ejecución local)
+
+1. Abrir/cerrar los tres modales desde `/Ventas` sin que cambie la URL del navegador; comprobar teclado, foco, móvil y scroll.
+2. Habilitar para venta un artículo de prueba con precio y existencias; verificar que el catálogo de pedidos se actualice al cerrar el modal.
+3. Mantener un artículo como interno/no vendible y comprobar que nunca aparezca en los selectores de ventas, aunque tenga stock.
+4. Guardar venta con cliente, empleado y artículo válido; confirmar que el detalle se abre como modal y el pedido continúa `Pendiente`.
+5. Ensayar porcentajes inválidos, productos duplicados y stock insuficiente, y comprobar el error dentro del modal sin insertar pedidos.
+6. Confirmar pago declarado y verificar `Pagada`, consecutivo, `SalidaVenta` única por línea y bitácora; impedir segunda confirmación.
+7. Imprimir comprobante desde el modal, sin controles de administración ni contenido de fondo; comprobar en vista previa de impresión.
+8. Como usuario sin rol Administrador, verificar que no se muestre Clasificar y que el POST esté prohibido; como usuario no autorizado, comprobar acceso denegado.
+9. Verificar reversión transaccional al fallar SQL Server y que los intentos fallidos no generen salidas duplicadas.
+
 ## Dependencias de SQL Server (sin ejecutar migraciones nuevas)
 
 Requiere en `Hospital_DB4_Integracion` las tablas `dbo.Clientes`, `dbo.Empleados`, `dbo.Usuarios`, `dbo.Ventas`, `dbo.ArticulosVentas`, `dbo.DetalleVentasClientes`, `dbo.Inventario`, `dbo.MovimientosInventario` y `dbo.BitacoraAuditoria`, junto con `dbo.vw_StockInventario`, `dbo.usp_EmitirFactura` y `dbo.Seq_FacturaInterna`. Estas entidades ya están declaradas en `database/script-database/Hospital_DB4.sql`; verificar su presencia real en la copia de integración.
