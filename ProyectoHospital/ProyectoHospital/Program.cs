@@ -37,8 +37,9 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.BitacoraRepository>();
 
-// HU33: repositorio transaccional de ventas internas.
+// HU33: ventas administrativas y compras autónomas.
 builder.Services.AddScoped<ProyectoHospital.Repositories.VentaRepository>();
+builder.Services.AddScoped<ProyectoHospital.Repositories.ClienteComprasRepository>();
 
 // Alta, consulta y gestión de nacimientos.
 builder.Services.AddScoped<
