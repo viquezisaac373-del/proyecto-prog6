@@ -47,6 +47,30 @@ public sealed class ProductoVentaOpcion
     public long Stock { get; set; }
 }
 
+public sealed class ProductoVentaConfiguracion
+{
+    public int InventarioId { get; set; }
+    public string Codigo { get; set; } = string.Empty;
+    public string Nombre { get; set; } = string.Empty;
+    public bool Activo { get; set; }
+    public bool Vendible { get; set; }
+    public decimal PrecioVenta { get; set; }
+    public long StockActual { get; set; }
+}
+
+public sealed class ConfigurarProductoVentaViewModel
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Seleccione un producto válido.")]
+    public int InventarioId { get; set; }
+
+    [Range(typeof(decimal), "0", "9999999999999.99",
+        ErrorMessage = "Indique un precio entre ₡0 y ₡9.999.999.999.999,99.",
+        ParseLimitsInInvariantCulture = true)]
+    public decimal PrecioVenta { get; set; }
+
+    public bool Vendible { get; set; }
+}
+
 public sealed class VentaResumen
 {
     public int VentaId { get; set; }
