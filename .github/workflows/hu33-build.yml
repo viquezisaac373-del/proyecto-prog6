@@ -1,9 +1,13 @@
 name: HU33 - build MVC
+# Una comprobación por actualización del PR, sin duplicar eventos push/PR.
 on:
-  push:
-    branches: [feat/hu33-ventas-comprobante-20261129]
   pull_request:
     branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: hu33-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
