@@ -1,0 +1,19 @@
+name: HU33 - build MVC
+on:
+  push:
+    branches: [feat/hu33-ventas-comprobante-20261129]
+  pull_request:
+    branches: [develop]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore ProyectoHospital/ProyectoHospital.slnx
+      - name: Build
+        run: dotnet build ProyectoHospital/ProyectoHospital.slnx --configuration Release --no-restore
