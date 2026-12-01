@@ -22,12 +22,12 @@ namespace ProyectoHospital.Models.ViewModels
         public string Apellidos { get; set; } = "";
 
         // La columna histórica se denomina Genero. En el formulario de
-        // nacimientos corresponde al sexo registrado al nacer.
+        // nacimientos corresponde al genero registrado al nacer.
         // "Otro" se conserva solo para expedientes anteriores: no se
         // ofrece como opción en las altas nuevas.
-        [Required(ErrorMessage = "Seleccione el sexo registrado al nacer.")]
+        [Required(ErrorMessage = "Seleccione el Género registrado al nacer.")]
         [RegularExpression(@"^(Masculino|Femenino|Indeterminado|Otro)$",
-            ErrorMessage = "Seleccione un valor válido para el sexo registrado al nacer.")]
+            ErrorMessage = "Seleccione un valor válido para el Género registrado al nacer.")]
         public string Genero { get; set; } = "";
 
         // ND representa pendiente de tipificación; nunca equivale a Rh nulo.
@@ -64,8 +64,8 @@ namespace ProyectoHospital.Models.ViewModels
         public DateTime? FechaHoraNacimiento { get; set; }
 
         [Required(ErrorMessage = "Seleccione el tipo de parto.")]
-        [RegularExpression(@"^(Vaginal|Cesarea)$",
-            ErrorMessage = "Seleccione un tipo de parto válido.")]
+        [RegularExpression(@"^(Eutocico|Instrumental|Cesarea)$",
+        ErrorMessage = "Seleccione un tipo de parto válido.")]
         public string TipoParto { get; set; } = "";
 
         [Range(1, 255, ErrorMessage = "Las semanas de gestación deben ser mayores que cero.")]

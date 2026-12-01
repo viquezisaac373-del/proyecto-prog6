@@ -293,9 +293,25 @@ namespace ProyectoHospital.Controllers
 
             try
             {
+                // Consultar los datos originales del nacimiento.
+                var original = await _repositorio.ObtenerParaEditarAsync(id);
+
+                if (original is null)
+                    return NotFound();
+
+                // Impedir modificaciones del tipo de parto registrado.
+                if (!string.Equals(original.TipoParto, modelo.TipoParto,
+                        StringComparison.Ordinal))
+                {
+                    return BadRequest(
+                        "No se permite modificar el tipo de parto registrado.");
+                }
+
                 await _repositorio.EditarAsync(modelo, usuarioId);
+
                 TempData["MensajeExito"] =
                     $"Nacimiento #{id} y datos administrativos del bebé actualizados correctamente.";
+
                 return RedirectToAction(nameof(Index));
             }
             catch (SqlException ex) when (ex.Number == 51951)
