@@ -200,11 +200,15 @@ namespace ProyectoHospital.Repositories
                 await ValidarEspacioAsync(conexion, transaccion, cita.PacienteId, cita.EmpleadoId, medico.Duracion, inicio, null);
 
                 const string sqlInsertar = @"
+                    DECLARE @Ids TABLE (CitaId INT NOT NULL);
+
                     INSERT INTO dbo.Citas
                         (PacienteId, EmpleadoId, UsuarioRegistroId, Fecha_Hora, TipoCita, Motivo)
-                    OUTPUT INSERTED.CitaId
+                    OUTPUT INSERTED.CitaId INTO @Ids (CitaId)
                     VALUES
-                        (@PacienteId, @EmpleadoId, @UsuarioId, @FechaHora, @TipoCita, @Motivo);";
+                        (@PacienteId, @EmpleadoId, @UsuarioId, @FechaHora, @TipoCita, @Motivo);
+
+                    SELECT CitaId FROM @Ids;";
 
                 int citaId;
                 await using (var comando = new SqlCommand(sqlInsertar, conexion, transaccion))
