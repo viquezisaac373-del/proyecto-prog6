@@ -1,0 +1,24 @@
+@model CitaEdicionPaginaViewModel
+@{
+    ViewData["Title"] = "Editar cita";
+}
+
+<div class="container mt-4 mb-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8 col-xl-7">
+            <h2>Editar cita</h2>
+            <p class="text-muted">Modifique, reprograme o cambie el médico de la cita.</p>
+
+            <div class="card shadow-sm citas-card">
+                <div class="card-body p-4">
+                    <partial name="_Editar" model="Model" />
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/citas.js" asp-append-version="true"></script>
+}

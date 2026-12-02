@@ -47,6 +47,26 @@
     </li>
 }
                 @if (User.IsInRole("Administrador") || User.IsInRole("Medico") ||
+                     User.IsInRole("Médico") || User.IsInRole("Secretaria") || User.IsInRole("Recepcion"))
+                {
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Citas" asp-action="Index">
+                            Citas
+                        </a>
+                    </li>
+                }
+                @if (!User.IsInRole("Administrador") &&
+                     (User.IsInRole("Medico") || User.IsInRole("Médico") || User.IsInRole("Secretaria") ||
+                      User.IsInRole("Recepcion") || User.IsInRole("Cliente")))
+                {
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Notificaciones" asp-action="Index">
+                            Notificaciones
+                            @await Component.InvokeAsync("ContadorNotificaciones")
+                        </a>
+                    </li>
+                }
+                @if (User.IsInRole("Administrador") || User.IsInRole("Medico") ||
                      User.IsInRole("Médico") || User.IsInRole("Secretaria"))
                 {
                     <li class="nav-item">

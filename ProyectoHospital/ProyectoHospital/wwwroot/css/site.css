@@ -213,3 +213,84 @@ footer {
 .bitacoras-paginacion .page-link:hover {
     color: var(--boton);
 }
+
+.citas-card {
+    border-color: var(--detalle);
+}
+
+.citas-orden {
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+    .citas-orden:hover {
+        color: var(--boton);
+    }
+
+.citas-flecha {
+    font-size: .7rem;
+    opacity: .6;
+}
+
+.citas-motivo {
+    max-width: 280px;
+    word-break: break-word;
+}
+
+.citas-paginacion .page-link {
+    color: var(--texto);
+}
+
+.citas-paginacion .page-item.active .page-link {
+    background: var(--texto);
+    border-color: var(--texto);
+    color: #fff;
+}
+
+.citas-paginacion .page-link:hover {
+    color: var(--boton);
+}
+
+.citas-modal .modal-header {
+    border-bottom-color: var(--detalle);
+}
+
+.citas-resumen {
+    padding: .75rem 1rem;
+    font-size: .9rem;
+    background: var(--superficie);
+    border-left: 3px solid var(--acento);
+    border-radius: .25rem;
+}
+
+.notificaciones-contador {
+    font-size: .7rem;
+    vertical-align: top;
+}
+
+.notificaciones-tabs .nav-link {
+    color: var(--texto);
+}
+
+    .notificaciones-tabs .nav-link:not(.active):hover,
+    .notificaciones-tabs .nav-link:not(.active):focus-visible {
+        color: #fff;
+        background: var(--texto);
+        border-color: var(--texto);
+    }
+
+    .notificaciones-tabs .nav-link.active {
+        font-weight: 600;
+        border-top: 3px solid var(--acento);
+    }
+
+.notificaciones-card {
+    border-top-left-radius: 0;
+    border-color: var(--detalle);
+}
+
+.notificacion-nueva {
+    background: var(--superficie);
+    border-left: 4px solid var(--boton);
+}

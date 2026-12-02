@@ -37,8 +37,15 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.BitacoraRepository>();
 
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.CitaRepository>();
+
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.NotificacionRepository>();
+
 // HU25: cliente SOAP de consultas semanales de horarios médicos.
 builder.Services.AddScoped<ProyectoHospital.Services.HorariosMedicosWcfClient>();
+
 
 // Alta, consulta y gestión de nacimientos.
 builder.Services.AddScoped<

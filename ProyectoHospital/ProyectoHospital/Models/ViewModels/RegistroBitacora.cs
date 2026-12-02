@@ -21,5 +21,6 @@ namespace ProyectoHospital.Models.ViewModels
         public int? PacienteId { get; set; }
         public string? Paciente { get; set; }
         public int? CitaId { get; set; }
+        public DateTime? FechaLectura { get; set; }
     }
 }

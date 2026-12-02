@@ -33,6 +33,7 @@ namespace ProyectoHospital.Repositories
                 CAST(NULL AS INT) AS PacienteId,
                 CAST(NULL AS NVARCHAR(240)) AS Paciente,
                 CAST(NULL AS INT) AS CitaId,
+                CAST(NULL AS DATETIME2(0)) AS FechaLectura,
                 COUNT(*) OVER () AS TotalRegistros
             FROM dbo.vw_BitacoraAccesos v
             WHERE (@Desde IS NULL OR v.Fecha >= @Desde)
@@ -64,6 +65,7 @@ namespace ProyectoHospital.Repositories
                 CAST(NULL AS INT) AS PacienteId,
                 CAST(NULL AS NVARCHAR(240)) AS Paciente,
                 CAST(NULL AS INT) AS CitaId,
+                CAST(NULL AS DATETIME2(0)) AS FechaLectura,
                 COUNT(*) OVER () AS TotalRegistros
             FROM dbo.BitacoraAuditoria b
             LEFT JOIN dbo.Usuarios u ON u.UsuarioId = b.UsuarioId
@@ -94,6 +96,7 @@ namespace ProyectoHospital.Repositories
                 CAST(NULL AS INT) AS PacienteId,
                 CAST(NULL AS NVARCHAR(240)) AS Paciente,
                 CAST(NULL AS INT) AS CitaId,
+                CAST(NULL AS DATETIME2(0)) AS FechaLectura,
                 COUNT(*) OVER () AS TotalRegistros
             FROM dbo.BitacoraErrores b
             LEFT JOIN dbo.Usuarios u ON u.UsuarioId = b.UsuarioId
@@ -108,8 +111,8 @@ namespace ProyectoHospital.Repositories
                 b.NotificacionId AS Id,
                 b.FechaHora,
                 N'Notificación' AS Accion,
-                CAST(NULL AS INT) AS UsuarioId,
-                CAST(NULL AS NVARCHAR(50)) AS Usuario,
+                b.UsuarioDestinoId AS UsuarioId,
+                u.Usuario,
                 -- Los avisos RN son internos: no implican envio externo.
                 CASE WHEN b.Mensaje LIKE N'RN | %'
                      THEN N'Interna (sin envío)'
@@ -128,11 +131,15 @@ namespace ProyectoHospital.Repositories
                 CASE WHEN p.PacienteId IS NULL THEN NULL
                      ELSE CONCAT(p.Nombre, N' ', p.Apellidos) END AS Paciente,
                 b.CitaId,
+                b.FechaLectura,
                 COUNT(*) OVER () AS TotalRegistros
             FROM dbo.BitacoraNotificaciones b
             LEFT JOIN dbo.Pacientes p ON p.PacienteId = b.PacienteId
+            LEFT JOIN dbo.Usuarios u ON u.UsuarioId = b.UsuarioDestinoId
             WHERE" + FiltroFecha + @"
-                AND (@Usuario IS NULL OR CONCAT(p.Nombre, N' ', p.Apellidos) LIKE @Usuario ESCAPE N'\')
+                AND (@Usuario IS NULL
+                     OR CONCAT(p.Nombre, N' ', p.Apellidos) LIKE @Usuario ESCAPE N'\'
+                     OR u.Usuario LIKE @Usuario ESCAPE N'\')
                 AND (@Accion IS NULL OR
                      (CASE WHEN b.Mensaje LIKE N'RN | %'
                            THEN N'Interna (sin envío)'
@@ -155,7 +162,8 @@ namespace ProyectoHospital.Repositories
             ["severidad"] = "Severidad",
             ["linea"] = "Linea",
             ["paciente"] = "Paciente",
-            ["cita"] = "CitaId"
+            ["cita"] = "CitaId",
+            ["vista"] = "FechaLectura"
         };
 
         private readonly string _connectionString;
@@ -189,7 +197,7 @@ namespace ProyectoHospital.Repositories
 
             while (await lector.ReadAsync())
             {
-                resultado.Total = lector.GetInt32(19);
+                resultado.Total = lector.GetInt32(20);
                 resultado.Registros.Add(new RegistroBitacora
                 {
                     Id = lector.GetInt64(0),
@@ -210,7 +218,8 @@ namespace ProyectoHospital.Repositories
                     Linea = Entero(lector, 15),
                     PacienteId = Entero(lector, 16),
                     Paciente = Texto(lector, 17),
-                    CitaId = Entero(lector, 18)
+                    CitaId = Entero(lector, 18),
+                    FechaLectura = lector.IsDBNull(19) ? null : lector.GetDateTime(19)
                 });
             }
 

@@ -16,6 +16,19 @@
     </div>
 
     <div class="row g-3">
+        <div class="col-md-4">
+            <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                <h2 class="h5">Citas médicas</h2>
+                <p>
+                    @(esMedico && !esAdmin
+                        ? "Consultar las citas de su agenda por fecha, paciente y estado."
+                        : "Registrar, consultar, reprogramar y cancelar citas según la disponibilidad de los médicos.")
+                </p>
+                <a asp-controller="Citas" asp-action="Index"
+                   class="btn btn-primary mt-auto">Ver citas</a>
+            </div>
+        </div>
+
         @if (esAdmin)
         {
             <div class="col-md-4">
@@ -99,7 +112,7 @@
         }
     </div>
     <p class="text-muted small mt-4">
-        Las secciones de citas y medicamentos no se ofrecen todavía porque sus
-        mantenimientos permanecen pendientes de integración.
+        La sección de medicamentos no se ofrece todavía porque su
+        mantenimiento permanece pendiente de integración.
     </p>
 </div>
