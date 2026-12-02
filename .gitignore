@@ -427,3 +427,11 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+# Configuraciones locales y secretos
+secrets.json
+.env.*
+!.env.example
+appsettings.Local.json
+
+# Respaldos de SQL Server
+*.bak

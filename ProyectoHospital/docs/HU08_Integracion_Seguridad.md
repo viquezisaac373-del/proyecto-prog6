@@ -28,7 +28,7 @@ Las acciones de pacientes se mantienen en HU09; citas y medicamentos aún muestr
 
    Genera una contraseña aleatoria para `admin` y muestra una sola vez la
    contraseña. Si `admin` ya existe, solicita confirmación ANTES de restablecerla.
-   No reutilizar `Admin123!` ni registrar capturas con la nueva contraseña.
+   No reutilizar la contraseña predeterminada anterior ni registrar capturas con la nueva contraseña.
 6. Compilar y ejecutar el proyecto web con `dotnet run --launch-profile https
    --project ProyectoHospital/ProyectoHospital/ProyectoHospital.csproj`.
 7. Verificar el acceso en `/Account/Login`, el inicio informativo en
