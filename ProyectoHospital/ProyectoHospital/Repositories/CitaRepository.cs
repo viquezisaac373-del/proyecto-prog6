@@ -170,77 +170,422 @@ namespace ProyectoHospital.Repositories
             return valor is null or DBNull ? null : Convert.ToInt32(valor);
         }
 
-        public async Task<int> RegistrarAsync(CitaRegistroViewModel cita, int usuarioId)
+        public async Task<int> RegistrarAsync(
+     CitaRegistroViewModel cita,
+     int usuarioId,
+     int? citaOrigenId = null)
         {
             DateTime inicio = cita.FechaHora!.Value;
 
             await using var conexion = new SqlConnection(_connectionString);
             await conexion.OpenAsync();
-            using var transaccion = conexion.BeginTransaction(IsolationLevel.Serializable);
+
+            using var transaccion =
+                conexion.BeginTransaction(IsolationLevel.Serializable);
 
             try
             {
-                await BloquearAsync(conexion, transaccion, $"Hospinomenal.Citas.Paciente.{cita.PacienteId}", "Exclusive");
-                await BloquearAsync(conexion, transaccion, $"Hospinomenal.Citas.Medico.{cita.EmpleadoId}", "Exclusive");
-                await BloquearAsync(conexion, transaccion, $"Hospinomenal.Disponibilidad.{cita.EmpleadoId}.{DiaSemana(inicio)}", "Shared");
+                // 1. Conservar los bloqueos existentes.
+
+                await BloquearAsync(
+                    conexion, transaccion,
+                    $"Hospinomenal.Citas.Paciente.{cita.PacienteId}",
+                    "Exclusive");
+
+                await BloquearAsync(
+                    conexion, transaccion,
+                    $"Hospinomenal.Citas.Medico.{cita.EmpleadoId}",
+                    "Exclusive");
+
+                await BloquearAsync(
+                    conexion, transaccion,
+                    $"Hospinomenal.Disponibilidad.{cita.EmpleadoId}.{DiaSemana(inicio)}",
+                    "Shared");
+
+                // 2. Validar paciente activo.
 
                 const string sqlPaciente = @"
-                    SELECT CONCAT(Nombre, N' ', Apellidos) FROM dbo.Pacientes
-                    WHERE PacienteId = @PacienteId AND Activo = 1;";
+            SELECT CONCAT(Nombre, N' ', Apellidos)
+            FROM dbo.Pacientes
+            WHERE PacienteId = @PacienteId
+              AND Activo = 1;";
 
                 string paciente;
-                await using (var comando = new SqlCommand(sqlPaciente, conexion, transaccion))
+
+                await using (var comando = new SqlCommand(
+                    sqlPaciente, conexion, transaccion))
                 {
-                    comando.Parameters.Add("@PacienteId", SqlDbType.Int).Value = cita.PacienteId;
+                    comando.Parameters.Add(
+                        "@PacienteId", SqlDbType.Int).Value =
+                        cita.PacienteId;
+
                     paciente = await comando.ExecuteScalarAsync() as string
-                        ?? throw new InvalidOperationException("El paciente no existe o está inactivo.");
+                        ?? throw new InvalidOperationException(
+                            "El paciente no existe o está inactivo.");
                 }
 
-                var medico = await ObtenerMedicoAsync(conexion, transaccion, cita.EmpleadoId);
-                await ValidarEspacioAsync(conexion, transaccion, cita.PacienteId, cita.EmpleadoId, medico.Duracion, inicio, null);
+                // 3. Validar médico.
+
+                var medico = await ObtenerMedicoAsync(
+                    conexion, transaccion, cita.EmpleadoId);
+
+                string tipoCita = cita.TipoCita;
+                string motivo;
+
+                // 4. Validaciones adicionales para seguimientos.
+
+                if (citaOrigenId.HasValue)
+                {
+                    if (citaOrigenId.Value <= 0)
+                        throw new InvalidOperationException(
+                            "La cita de origen no es válida.");
+
+                    const string sqlValidarSeguimiento = @"
+                SELECT CASE
+
+                    WHEN NOT EXISTS
+                    (
+                        SELECT 1
+                        FROM dbo.Citas WITH (UPDLOCK, HOLDLOCK)
+                        WHERE CitaId = @CitaOrigenId
+                    )
+                    THEN N'La cita de origen no existe.'
+
+                    WHEN NOT EXISTS
+                    (
+                        SELECT 1
+                        FROM dbo.Citas AS c WITH (UPDLOCK, HOLDLOCK)
+                        INNER JOIN dbo.Usuarios AS u
+                            ON u.EmpleadoId = c.EmpleadoId
+                        INNER JOIN dbo.Empleados AS e
+                            ON e.EmpleadoId = u.EmpleadoId
+                        INNER JOIN dbo.UsuarioRol AS ur
+                            ON ur.UsuarioId = u.UsuarioId
+                        INNER JOIN dbo.Roles AS r
+                            ON r.RolId = ur.RolId
+                        WHERE c.CitaId = @CitaOrigenId
+                          AND u.UsuarioId = @UsuarioId
+                          AND u.Activo = 1
+                          AND e.Activo = 1
+                          AND e.EsMedico = 1
+                          AND r.Activo = 1
+                          AND r.Nombre_del_Rol = N'Medico'
+                    )
+                    THEN N'No está autorizado para programar este seguimiento.'
+
+                    WHEN NOT EXISTS
+                    (
+                        SELECT 1
+                        FROM dbo.Citas
+                        WHERE CitaId = @CitaOrigenId
+                          AND PacienteId = @PacienteId
+                    )
+                    THEN N'El seguimiento debe pertenecer al mismo paciente.'
+
+                    WHEN NOT EXISTS
+                    (
+                        SELECT 1
+                        FROM dbo.Citas
+                        WHERE CitaId = @CitaOrigenId
+                          AND EmpleadoId = @EmpleadoId
+                    )
+                    THEN N'El seguimiento debe asignarse al médico responsable.'
+
+                    WHEN NOT EXISTS
+                    (
+                        SELECT 1
+                        FROM dbo.Citas
+                        WHERE CitaId = @CitaOrigenId
+                          AND Estado = N'Atendida'
+                          AND HoraFinAtencion IS NOT NULL
+                    )
+                    THEN N'La cita original debe estar finalizada.'
+
+                    WHEN NOT EXISTS
+                    (
+                        SELECT 1
+                        FROM dbo.Citas
+                        WHERE CitaId = @CitaOrigenId
+                          AND RequiereControl = 1
+                          AND FechaControlSugerida IS NOT NULL
+                    )
+                    THEN N'La cita original no requiere seguimiento.'
+
+                    WHEN @FechaHora <= SYSDATETIME()
+                    THEN N'La fecha del seguimiento debe ser futura.'
+
+                    WHEN EXISTS
+                    (
+                        SELECT 1
+                        FROM dbo.Citas
+                        WHERE CitaId = @CitaOrigenId
+                          AND
+                          (
+                              @FechaHora <= Fecha_Hora
+                              OR @FechaHora <= HoraFinAtencion
+                              OR CONVERT(DATE, @FechaHora)
+                                  < FechaControlSugerida
+                          )
+                    )
+                    THEN N'La fecha no cumple con el control médico indicado.'
+
+                    WHEN EXISTS
+                    (
+                        SELECT 1
+                        FROM dbo.SeguimientosCitas AS s
+                            WITH (UPDLOCK, HOLDLOCK)
+                        INNER JOIN dbo.Citas AS c
+                            WITH (UPDLOCK, HOLDLOCK)
+                            ON c.CitaId = s.CitaSeguimientoId
+                        WHERE s.CitaOrigenId = @CitaOrigenId
+                          AND c.Estado IN
+                          (
+                              N'Programada',
+                              N'EnEspera',
+                              N'EnAtencion'
+                          )
+                    )
+                    THEN N'La cita ya tiene un seguimiento activo.'
+
+                    ELSE NULL
+                END;";
+
+                    await using var comando = new SqlCommand(
+                        sqlValidarSeguimiento,
+                        conexion,
+                        transaccion);
+
+                    comando.Parameters.Add(
+                        "@CitaOrigenId", SqlDbType.Int).Value =
+                        citaOrigenId.Value;
+
+                    comando.Parameters.Add(
+                        "@PacienteId", SqlDbType.Int).Value =
+                        cita.PacienteId;
+
+                    comando.Parameters.Add(
+                        "@EmpleadoId", SqlDbType.Int).Value =
+                        cita.EmpleadoId;
+
+                    comando.Parameters.Add(
+                        "@UsuarioId", SqlDbType.Int).Value =
+                        usuarioId;
+
+                    comando.Parameters.Add(
+                        "@FechaHora", SqlDbType.DateTime2).Value =
+                        inicio;
+
+                    var error = await comando.ExecuteScalarAsync();
+
+                    if (error is string mensaje)
+                        throw new InvalidOperationException(mensaje);
+
+                    // El seguimiento se registra como revisión.
+                    tipoCita = "Revision";
+                    motivo = "Control médico de seguimiento";
+                }
+                else
+                {
+                    // Conservar el comportamiento de las citas normales.
+                    motivo = cita.Motivo.Trim();
+                }
+
+                // 5. Reutilizar validaciones de disponibilidad.
+
+                await ValidarEspacioAsync(
+                    conexion,
+                    transaccion,
+                    cita.PacienteId,
+                    cita.EmpleadoId,
+                    medico.Duracion,
+                    inicio,
+                    null);
+
+                // 6. Registrar nueva cita.
 
                 const string sqlInsertar = @"
-                    DECLARE @Ids TABLE (CitaId INT NOT NULL);
+            DECLARE @Ids TABLE (CitaId INT NOT NULL);
 
-                    INSERT INTO dbo.Citas
-                        (PacienteId, EmpleadoId, UsuarioRegistroId, Fecha_Hora, TipoCita, Motivo)
-                    OUTPUT INSERTED.CitaId INTO @Ids (CitaId)
-                    VALUES
-                        (@PacienteId, @EmpleadoId, @UsuarioId, @FechaHora, @TipoCita, @Motivo);
+            INSERT INTO dbo.Citas
+            (
+                PacienteId,
+                EmpleadoId,
+                UsuarioRegistroId,
+                Fecha_Hora,
+                TipoCita,
+                Motivo
+            )
+            OUTPUT INSERTED.CitaId INTO @Ids (CitaId)
+            VALUES
+            (
+                @PacienteId,
+                @EmpleadoId,
+                @UsuarioId,
+                @FechaHora,
+                @TipoCita,
+                @Motivo
+            );
 
-                    SELECT CitaId FROM @Ids;";
+            SELECT CitaId FROM @Ids;";
 
                 int citaId;
-                await using (var comando = new SqlCommand(sqlInsertar, conexion, transaccion))
+
+                await using (var comando = new SqlCommand(
+                    sqlInsertar, conexion, transaccion))
                 {
-                    comando.Parameters.Add("@PacienteId", SqlDbType.Int).Value = cita.PacienteId;
-                    comando.Parameters.Add("@EmpleadoId", SqlDbType.Int).Value = cita.EmpleadoId;
-                    comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
-                    comando.Parameters.Add("@FechaHora", SqlDbType.DateTime2).Value = inicio;
-                    comando.Parameters.Add("@TipoCita", SqlDbType.NVarChar, 20).Value = cita.TipoCita;
-                    comando.Parameters.Add("@Motivo", SqlDbType.NVarChar, 300).Value = cita.Motivo.Trim();
-                    citaId = Convert.ToInt32(await comando.ExecuteScalarAsync());
+                    comando.Parameters.Add(
+                        "@PacienteId", SqlDbType.Int).Value =
+                        cita.PacienteId;
+
+                    comando.Parameters.Add(
+                        "@EmpleadoId", SqlDbType.Int).Value =
+                        cita.EmpleadoId;
+
+                    comando.Parameters.Add(
+                        "@UsuarioId", SqlDbType.Int).Value =
+                        usuarioId;
+
+                    comando.Parameters.Add(
+                        "@FechaHora", SqlDbType.DateTime2).Value =
+                        inicio;
+
+                    comando.Parameters.Add(
+                        "@TipoCita", SqlDbType.NVarChar, 20).Value =
+                        tipoCita;
+
+                    comando.Parameters.Add(
+                        "@Motivo", SqlDbType.NVarChar, 300).Value =
+                        motivo;
+
+                    citaId = Convert.ToInt32(
+                        await comando.ExecuteScalarAsync());
                 }
 
-                await AuditarAsync(conexion, transaccion, usuarioId, "INSERT", citaId, null, new
-                {
-                    PacienteId = cita.PacienteId,
-                    EmpleadoId = cita.EmpleadoId,
-                    Fecha_Hora = inicio.ToString("yyyy-MM-dd HH:mm"),
-                    TipoCita = cita.TipoCita,
-                    Motivo = cita.Motivo.Trim()
-                });
+                // 7. Conservar auditoría existente de citas.
 
-                var aviso = new DatosAviso(citaId, cita.PacienteId, paciente,
-                    cita.EmpleadoId, medico.Nombre, inicio, cita.EmpleadoId, medico.Nombre, inicio, null);
-                await NotificarAsync(conexion, transaccion, TipoAviso.Registro, aviso, usuarioId, usuarioId);
+                await AuditarAsync(
+                    conexion,
+                    transaccion,
+                    usuarioId,
+                    "INSERT",
+                    citaId,
+                    null,
+                    new
+                    {
+                        PacienteId = cita.PacienteId,
+                        EmpleadoId = cita.EmpleadoId,
+                        Fecha_Hora = inicio.ToString("yyyy-MM-dd HH:mm"),
+                        TipoCita = tipoCita,
+                        Motivo = motivo
+                    });
+
+                // 8. Vincular seguimiento y generar auditoría.
+
+                if (citaOrigenId.HasValue)
+                {
+                    const string sqlSeguimiento = @"
+                DECLARE @SeguimientoId INT;
+
+                INSERT INTO dbo.SeguimientosCitas
+                (
+                    CitaOrigenId,
+                    CitaSeguimientoId
+                )
+                VALUES
+                (
+                    @CitaOrigenId,
+                    @CitaSeguimientoId
+                );
+
+                SET @SeguimientoId =
+                    CONVERT(INT, SCOPE_IDENTITY());
+
+                INSERT INTO dbo.BitacoraAuditoria
+                (
+                    UsuarioId,
+                    Accion,
+                    Tabla_Modificada,
+                    RegistroId,
+                    VAnteriores,
+                    VNuevos,
+                    Objeto
+                )
+                VALUES
+                (
+                    @UsuarioId,
+                    N'PROGRAMAR_SEGUIMIENTO',
+                    N'SeguimientosCitas',
+                    CONVERT(NVARCHAR(100), @SeguimientoId),
+                    NULL,
+                    CONCAT(
+                        N'CitaOrigenId=', @CitaOrigenId,
+                        N'; CitaSeguimientoId=', @CitaSeguimientoId
+                    ),
+                    N'CitaRepository.RegistrarAsync'
+                );";
+
+                    await using var comando = new SqlCommand(
+                        sqlSeguimiento,
+                        conexion,
+                        transaccion);
+
+                    comando.Parameters.Add(
+                        "@CitaOrigenId", SqlDbType.Int).Value =
+                        citaOrigenId.Value;
+
+                    comando.Parameters.Add(
+                        "@CitaSeguimientoId", SqlDbType.Int).Value =
+                        citaId;
+
+                    comando.Parameters.Add(
+                        "@UsuarioId", SqlDbType.Int).Value =
+                        usuarioId;
+
+                    await comando.ExecuteNonQueryAsync();
+                }
+
+                // 9. Reutilizar notificaciones existentes.
+
+                var aviso = new DatosAviso(
+                    citaId,
+                    cita.PacienteId,
+                    paciente,
+                    cita.EmpleadoId,
+                    medico.Nombre,
+                    inicio,
+                    cita.EmpleadoId,
+                    medico.Nombre,
+                    inicio,
+                    null);
+
+                await NotificarAsync(
+                    conexion,
+                    transaccion,
+                    TipoAviso.Registro,
+                    aviso,
+                    usuarioId,
+                    usuarioId);
+
+                // 10. Confirmar todas las operaciones.
 
                 transaccion.Commit();
+
                 return citaId;
             }
             catch (Exception ex)
             {
-                transaccion.Rollback();
+                if (transaccion.Connection is not null)
+                {
+                    try
+                    {
+                        transaccion.Rollback();
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // La transacción pudo haber sido revertida por SQL Server.
+                    }
+                }
+
                 throw TraducirError(ex);
             }
         }

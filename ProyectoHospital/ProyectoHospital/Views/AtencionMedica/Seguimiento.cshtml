@@ -1,0 +1,410 @@
+﻿@model ProyectoHospital.Models.ViewModels.SeguimientoMedicoViewModel
+
+@using ProyectoHospital.Models.ViewModels
+
+@{
+    ViewData["Title"] = "Programar seguimiento";
+
+    var cita = ViewData["Cita"] as CitaAtencionResumen;
+
+    DateTime fechaMinima = DateTime.Today;
+
+    if (cita?.FechaControlSugerida is DateTime sugerida &&
+        sugerida.Date > fechaMinima)
+    {
+        fechaMinima = sugerida.Date;
+    }
+
+    DateTime fechaMaxima = DateTime.Today.AddDays(365);
+
+    DateTime fechaSeleccionada =
+        Model.FechaHora?.Date ?? fechaMinima;
+
+    string horaSeleccionada =
+        Model.FechaHora?.ToString("HH:mm") ?? "";
+}
+
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-4 flex-wrap gap-2">
+
+        <h2>Programar seguimiento médico</h2>
+
+        <a asp-action="Atender"
+           asp-route-id="@Model.CitaOrigenId"
+           class="btn btn-outline-secondary">
+
+            Volver a atención médica
+
+        </a>
+
+    </div>
+
+    @if (cita is null)
+    {
+        <div class="alert alert-danger">
+            No fue posible recuperar la información de la cita original.
+        </div>
+    }
+    else
+    {
+        <div class="card mb-4">
+
+            <div class="card-header">
+                <strong>Información de la cita original</strong>
+            </div>
+
+            <div class="card-body">
+
+                <div class="row g-3">
+
+                    <div class="col-md-4">
+
+                        <strong>Cita original</strong>
+                        <div>@cita.CitaId</div>
+
+                    </div>
+
+                    <div class="col-md-8">
+
+                        <strong>Paciente</strong>
+                        <div>@cita.Paciente</div>
+
+                    </div>
+
+                    <div class="col-md-4">
+
+                        <strong>Fecha de atención</strong>
+
+                        <div>
+                            @cita.FechaHora.ToString("dd/MM/yyyy HH:mm")
+                        </div>
+
+                    </div>
+
+                    <div class="col-md-4">
+
+                        <strong>Fecha de control sugerida</strong>
+
+                        <div>
+                            @(cita.FechaControlSugerida?.ToString("dd/MM/yyyy")
+                                ?? "No indicada")
+                        </div>
+
+                    </div>
+
+                    <div class="col-md-4">
+
+                        <strong>Tipo de nueva cita</strong>
+                        <div>Revisión</div>
+
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+        <div class="card mb-4">
+
+            <div class="card-header">
+                <strong>Disponibilidad médica</strong>
+            </div>
+
+            <div class="card-body">
+
+                @if (fechaMinima > fechaMaxima)
+                {
+                    <div class="alert alert-warning">
+                        La fecha de control sugerida supera el período
+                        permitido de programación.
+                    </div>
+                }
+                else
+                {
+                    <form asp-action="Seguimiento"
+                          asp-antiforgery="true"
+                          method="post"
+                          id="formularioSeguimiento"
+                          data-url="@Url.Action("HorasDisponibles", "AtencionMedica", new { id = Model.CitaOrigenId })"
+                          data-hora="@horaSeleccionada">
+
+                        <input asp-for="CitaOrigenId"
+                               type="hidden" />
+
+                        <input type="hidden"
+                               name="FechaHora"
+                               id="fechaHoraSeguimiento" />
+
+                        <div asp-validation-summary="All"
+                             class="text-danger mb-3"></div>
+
+                        <div class="row g-3">
+
+                            <div class="col-md-6">
+
+                                <label for="fechaSeguimiento"
+                                       class="form-label">
+
+                                    Fecha del seguimiento
+
+                                </label>
+
+                                <input type="date"
+                                       id="fechaSeguimiento"
+                                       class="form-control"
+                                       min="@fechaMinima.ToString("yyyy-MM-dd")"
+                                       max="@fechaMaxima.ToString("yyyy-MM-dd")"
+                                       value="@fechaSeleccionada.ToString("yyyy-MM-dd")"
+                                       required />
+
+                            </div>
+
+                            <div class="col-md-6">
+
+                                <label for="horaSeguimiento"
+                                       class="form-label">
+
+                                    Hora disponible
+
+                                </label>
+
+                                <select id="horaSeguimiento"
+                                        class="form-select"
+                                        required
+                                        disabled>
+
+                                    <option value="">
+                                        Seleccione una fecha
+                                    </option>
+
+                                </select>
+
+                                <span asp-validation-for="FechaHora"
+                                      class="text-danger"></span>
+
+                            </div>
+
+                        </div>
+
+                        <p id="mensajeDisponibilidad"
+                           class="text-muted mt-3"
+                           role="status"
+                           aria-live="polite"></p>
+
+                        <div class="alert alert-info">
+
+                            La cita se registrará como una revisión
+                            con el mismo paciente y médico de la
+                            consulta original.
+
+                        </div>
+
+                        <button type="submit"
+                                id="btnProgramarSeguimiento"
+                                class="btn btn-primary"
+                                disabled>
+
+                            Programar seguimiento
+
+                        </button>
+
+                        <noscript>
+                            <p class="text-danger mt-3">
+                                Debe habilitar JavaScript para consultar
+                                los horarios disponibles.
+                            </p>
+                        </noscript>
+
+                    </form>
+                }
+
+            </div>
+        </div>
+    }
+
+</div>
+
+<script>
+    (() => {
+
+        const formulario =
+            document.getElementById("formularioSeguimiento");
+
+        if (!formulario) {
+            return;
+        }
+
+        const fecha =
+            document.getElementById("fechaSeguimiento");
+
+        const hora =
+            document.getElementById("horaSeguimiento");
+
+        const fechaHora =
+            document.getElementById("fechaHoraSeguimiento");
+
+        const mensaje =
+            document.getElementById("mensajeDisponibilidad");
+
+        const boton =
+            document.getElementById("btnProgramarSeguimiento");
+
+        let solicitudActual = 0;
+
+        function actualizarSeleccion() {
+
+            if (fecha.value && hora.value &&
+                fecha.checkValidity() && !hora.disabled) {
+
+                fechaHora.value =
+                    fecha.value + "T" + hora.value + ":00";
+
+                boton.disabled = false;
+
+            } else {
+
+                fechaHora.value = "";
+                boton.disabled = true;
+
+            }
+        }
+
+        async function cargarHorarios(horaAnterior = "") {
+
+            const solicitud = ++solicitudActual;
+
+            hora.replaceChildren();
+
+            hora.add(new Option(
+                "Seleccione una hora", ""
+            ));
+
+            hora.disabled = true;
+            boton.disabled = true;
+            fechaHora.value = "";
+
+            if (!fecha.value || !fecha.checkValidity()) {
+
+                mensaje.textContent =
+                    "Seleccione una fecha válida.";
+
+                return;
+            }
+
+            mensaje.textContent =
+                "Consultando disponibilidad médica...";
+
+            try {
+
+                const url = new URL(
+                    formulario.dataset.url,
+                    window.location.origin
+                );
+
+                url.searchParams.set("fecha", fecha.value);
+
+                const respuesta = await fetch(url, {
+                    method: "GET",
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    headers: {
+                        "Accept": "application/json"
+                    }
+                });
+
+                const datos = await respuesta.json();
+
+                if (solicitud !== solicitudActual) {
+                    return;
+                }
+
+                if (!respuesta.ok) {
+
+                    mensaje.textContent =
+                        datos.mensaje ||
+                        "No fue posible consultar los horarios.";
+
+                    return;
+                }
+
+                const horas = datos.horas ?? datos.Horas ?? [];
+
+                if (!Array.isArray(horas) || horas.length === 0) {
+
+                    mensaje.textContent =
+                        datos.mensaje ||
+                        datos.Mensaje ||
+                        "No existen horarios disponibles.";
+
+                    return;
+                }
+
+                for (const disponible of horas) {
+
+                    hora.add(new Option(
+                        disponible,
+                        disponible
+                    ));
+
+                }
+
+                hora.disabled = false;
+
+                if (horas.includes(horaAnterior)) {
+                    hora.value = horaAnterior;
+                }
+
+                mensaje.textContent =
+                    "Seleccione una de las horas disponibles.";
+
+                actualizarSeleccion();
+
+            } catch {
+
+                if (solicitud !== solicitudActual) {
+                    return;
+                }
+
+                mensaje.textContent =
+                    "No fue posible consultar la disponibilidad médica.";
+
+                boton.disabled = true;
+            }
+        }
+
+        fecha.addEventListener("change", () => {
+            cargarHorarios();
+        });
+
+        hora.addEventListener(
+            "change",
+            actualizarSeleccion
+        );
+
+        formulario.addEventListener("submit", e => {
+
+            actualizarSeleccion();
+
+            if (!fechaHora.value) {
+
+                e.preventDefault();
+
+                mensaje.textContent =
+                    "Debe seleccionar una fecha y hora disponible.";
+
+                return;
+            }
+
+            if (!confirm(
+                "¿Desea confirmar la cita de seguimiento?"
+            )) {
+                e.preventDefault();
+            }
+        });
+
+        cargarHorarios(formulario.dataset.hora || "");
+
+    })();
+</script>

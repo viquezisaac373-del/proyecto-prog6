@@ -1,0 +1,216 @@
+﻿@model List<ProyectoHospital.Models.ViewModels.CitaAtencionResumen>
+
+@{
+    ViewData["Title"] = "Atención médica";
+
+    var fecha = ViewData["Fecha"] is DateTime f
+        ? f : DateTime.Today;
+}
+
+<div class="container-fluid py-4">
+
+    <h2>Atención médica</h2>
+
+    <p class="text-muted">
+        Consulte y gestione las citas médicas asignadas.
+    </p>
+
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success">@exito</div>
+    }
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+
+    @if (ViewData["Error"] is string errorConsulta)
+    {
+        <div class="alert alert-danger">@errorConsulta</div>
+    }
+
+    <form asp-action="Index" method="get"
+          class="row g-3 align-items-end mb-4">
+
+        <div class="col-md-4">
+            <label for="fecha" class="form-label">
+                Fecha de consulta
+            </label>
+
+            <input type="date"
+                   id="fecha"
+                   name="fecha"
+                   class="form-control"
+                   value="@fecha.ToString("yyyy-MM-dd")"
+                   required />
+        </div>
+
+        <div class="col-md-auto">
+            <button type="submit" class="btn btn-primary">
+                Consultar
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                Hoy
+            </a>
+        </div>
+
+    </form>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h6>Programadas</h6>
+                    <h3>
+                        @Model.Count(c => c.Estado == "Programada")
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h6>En espera</h6>
+                    <h3>
+                        @Model.Count(c => c.Estado == "EnEspera")
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h6>En atención</h6>
+                    <h3>
+                        @Model.Count(c => c.Estado == "EnAtencion")
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h6>Atendidas</h6>
+                    <h3>
+                        @Model.Count(c => c.Estado == "Atendida")
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+
+            <h5>Citas médicas</h5>
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Cita</th>
+                            <th>Paciente</th>
+                            <th>Hora</th>
+                            <th>Tipo</th>
+                            <th>Motivo</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @if (Model.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7"
+                                    class="text-center text-muted py-4">
+
+                                    No hay citas para la fecha seleccionada.
+
+                                </td>
+                            </tr>
+                        }
+
+                        @foreach (var cita in Model)
+                        {
+                            string claseEstado = cita.Estado switch
+                            {
+                                "Programada" => "bg-primary",
+                                "EnEspera" => "bg-warning text-dark",
+                                "EnAtencion" => "bg-info text-dark",
+                                "Atendida" => "bg-success",
+                                _ => "bg-secondary"
+                            };
+
+                            string estado = cita.Estado switch
+                            {
+                                "EnEspera" => "En espera",
+                                "EnAtencion" => "En atención",
+                                _ => cita.Estado
+                            };
+
+                            <tr>
+                                <td>@cita.CitaId</td>
+
+                                <td>@cita.Paciente</td>
+
+                                <td>
+                                    @cita.FechaHora.ToString("HH:mm")
+                                </td>
+
+                                <td>
+                                    @if (cita.TipoCita == "Emergencia")
+                                    {
+                                        <span class="badge bg-danger">
+                                            Emergencia
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        @cita.TipoCita
+                                    }
+                                </td>
+
+                                <td>@cita.Motivo</td>
+
+                                <td>
+                                    <span class="badge @claseEstado">
+                                        @estado
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <a asp-action="Atender"
+                                       asp-route-id="@cita.CitaId"
+                                       class="btn btn-sm btn-primary">
+
+                                        @(cita.Estado == "Atendida"
+                                            ? "Ver atención"
+                                            : "Gestionar atención")
+
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+    </div>
+
+</div>

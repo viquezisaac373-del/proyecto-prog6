@@ -40,6 +40,10 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.CitaRepository>();
 
+// Atención médica y expediente clínico.
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.AtencionMedicaRepository>();
+
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.NotificacionRepository>();
 
@@ -91,7 +95,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 {
                     var usuarios = context.HttpContext.RequestServices
                         .GetRequiredService<ProyectoHospital.Repositories.UsuarioRepository>();
-                    var (activo, rolesActuales) = await usuarios.ObtenerEstadoSesionAsync(usuarioId);
+
+                    var (activo, rolesActuales) =
+                        await usuarios.ObtenerEstadoSesionAsync(usuarioId);
 
                     var rolesCookie = context.Principal!
                         .FindAll(ClaimTypes.Role)
@@ -109,13 +115,17 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                     var logger = context.HttpContext.RequestServices
                         .GetRequiredService<ILoggerFactory>()
                         .CreateLogger("Hospinomenal.ValidacionSesion");
-                    logger.LogError(ex, "No fue posible revalidar la sesión del usuario {UsuarioId}.", usuarioId);
+
+                    logger.LogError(ex,
+                        "No fue posible revalidar la sesión del usuario {UsuarioId}.",
+                        usuarioId);
                 }
             }
 
             if (!sesionValida)
             {
                 context.RejectPrincipal();
+
                 await context.HttpContext.SignOutAsync(
                     CookieAuthenticationDefaults.AuthenticationScheme);
             }

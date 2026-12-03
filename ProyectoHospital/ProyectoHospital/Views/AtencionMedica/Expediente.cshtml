@@ -1,0 +1,383 @@
+﻿@model ProyectoHospital.Models.ViewModels.ExpedienteClinicoViewModel
+
+@{
+    ViewData["Title"] = "Expediente clínico";
+}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-4 flex-wrap gap-2">
+
+        <h2>Expediente clínico</h2>
+
+        <a asp-action="Atender"
+           asp-route-id="@Model.CitaId"
+           class="btn btn-outline-secondary">
+
+            Volver a atención médica
+
+        </a>
+
+    </div>
+
+    @if (Model.Paciente is not null)
+    {
+        <div class="card mb-4">
+
+            <div class="card-header">
+                <strong>Datos del paciente</strong>
+            </div>
+
+            <div class="card-body">
+
+                <div class="row g-3">
+
+                    <div class="col-md-3">
+
+                        <strong>Paciente ID</strong>
+                        <div>@Model.Paciente.PacienteId</div>
+
+                    </div>
+
+                    <div class="col-md-5">
+
+                        <strong>Nombre completo</strong>
+
+                        <div>
+                            @Model.Paciente.Nombre
+                            @Model.Paciente.Apellidos
+                        </div>
+
+                    </div>
+
+                    <div class="col-md-2">
+
+                        <strong>Tipo de sangre</strong>
+                        <div>@Model.Paciente.TipoSangre</div>
+
+                    </div>
+
+                    <div class="col-md-2">
+
+                        <strong>Estado</strong>
+
+                        <div>
+                            @(Model.Paciente.Activo
+                                ? "Activo" : "Inactivo")
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    }
+
+    <!-- HISTORIAL MEDICO -->
+
+    <div class="card mb-4">
+
+        <div class="card-header">
+            <strong>Historial médico</strong>
+        </div>
+
+        <div class="card-body">
+
+            @if (Model.Historial.Count == 0)
+            {
+                <p class="text-muted">
+                    El paciente no tiene registros en el historial médico.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-hover">
+
+                        <thead>
+                            <tr>
+                                <th>Fecha de registro</th>
+                                <th>Tipo de registro</th>
+                                <th>Descripción</th>
+                                <th>Cita relacionada</th>
+                                <th>Nacimiento</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var historial in Model.Historial)
+                            {
+                                <tr>
+
+                                    <td>
+                                        @historial.FechaRegistro.ToString("dd/MM/yyyy HH:mm")
+                                    </td>
+
+                                    <td>@historial.TipoRegistro</td>
+
+                                    <td class="text-break">
+                                        @historial.Descripcion
+                                    </td>
+
+                                    <td>
+                                        @(historial.CitaId?.ToString()
+                                            ?? "No aplica")
+                                    </td>
+
+                                    <td>
+                                        @(historial.NacimientoId?.ToString()
+                                            ?? "No aplica")
+                                    </td>
+
+                                </tr>
+                            }
+
+                        </tbody>
+                    </table>
+
+                </div>
+            }
+
+        </div>
+    </div>
+
+    <!-- CONSULTAS ANTERIORES -->
+
+    <div class="card mb-4">
+
+        <div class="card-header">
+            <strong>Consultas médicas anteriores</strong>
+        </div>
+
+        <div class="card-body">
+
+            @if (Model.Consultas.Count == 0)
+            {
+                <p class="text-muted">
+                    No existen consultas médicas finalizadas.
+                </p>
+            }
+
+            @foreach (var consulta in Model.Consultas)
+            {
+                <div class="border rounded p-3 mb-3">
+
+                    <div class="d-flex justify-content-between
+                                flex-wrap gap-2 mb-3">
+
+                        <h5>Consulta #@consulta.CitaId</h5>
+
+                        <span class="badge bg-success align-self-center">
+                            Atendida
+                        </span>
+
+                    </div>
+
+                    <div class="row mb-3">
+
+                        <div class="col-md-4">
+
+                            <strong>Médico</strong>
+                            <div>@consulta.Medico</div>
+
+                        </div>
+
+                        <div class="col-md-4">
+
+                            <strong>Fecha de consulta</strong>
+
+                            <div>
+                                @consulta.FechaHora.ToString("dd/MM/yyyy HH:mm")
+                            </div>
+
+                        </div>
+
+                        <div class="col-md-4">
+
+                            <strong>Tipo de cita</strong>
+                            <div>@consulta.TipoCita</div>
+
+                        </div>
+
+                    </div>
+
+                    <h6>Motivo</h6>
+                    <p class="text-break">@consulta.Motivo</p>
+
+                    <h6>Diagnóstico</h6>
+
+                    <p class="text-break">
+                        @(consulta.Diagnostico ?? "Sin diagnóstico")
+                    </p>
+
+                    <h6>Enfermedad diagnosticada</h6>
+
+                    <p>
+                        @(consulta.Enfermedad ?? "No especificada")
+                    </p>
+
+                    <h6>Observaciones</h6>
+
+                    <p class="text-break">
+                        @(consulta.Observaciones ?? "Sin observaciones")
+                    </p>
+
+                    <h6>Resultados de la consulta</h6>
+
+                    <p class="text-break">
+                        @(consulta.ResultadosConsulta ?? "Sin resultados")
+                    </p>
+
+                    <hr />
+
+                    <div class="row g-3">
+
+                        <div class="col-md-4">
+
+                            <strong>Hora de llegada</strong>
+
+                            <div>
+                                @(consulta.HoraLlegada?.ToString("dd/MM/yyyy HH:mm")
+                                    ?? "No registrada")
+                            </div>
+
+                        </div>
+
+                        <div class="col-md-4">
+
+                            <strong>Inicio de atención</strong>
+
+                            <div>
+                                @(consulta.HoraInicioAtencion?.ToString("dd/MM/yyyy HH:mm")
+                                    ?? "No registrado")
+                            </div>
+
+                        </div>
+
+                        <div class="col-md-4">
+
+                            <strong>Fin de atención</strong>
+
+                            <div>
+                                @(consulta.HoraFinAtencion?.ToString("dd/MM/yyyy HH:mm")
+                                    ?? "No registrado")
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <hr />
+
+                    <strong>Requiere control médico</strong>
+
+                    <p>
+                        @(consulta.RequiereControl ? "Sí" : "No")
+                    </p>
+
+                    @if (consulta.RequiereControl)
+                    {
+                        <h6>Fecha de control sugerida</h6>
+
+                        <p>
+                            @(consulta.FechaControlSugerida?.ToString("dd/MM/yyyy")
+                                ?? "No indicada")
+                        </p>
+
+                        <h6>Indicaciones de control</h6>
+
+                        <p class="text-break">
+                            @(consulta.IndicacionesControl
+                                ?? "Sin indicaciones")
+                        </p>
+                    }
+
+                </div>
+            }
+
+        </div>
+    </div>
+
+    <!-- EPISODIOS DE ENFERMEDADES -->
+
+    <div class="card mb-4">
+
+        <div class="card-header">
+            <strong>Enfermedades del paciente</strong>
+        </div>
+
+        <div class="card-body">
+
+            @if (Model.Enfermedades.Count == 0)
+            {
+                <p class="text-muted">
+                    No hay episodios de enfermedades registrados.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>Enfermedad</th>
+                                <th>Código CIE-10</th>
+                                <th>Fecha de identificación</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var enfermedad in Model.Enfermedades)
+                            {
+                                <tr>
+
+                                    <td>@enfermedad.Enfermedad</td>
+
+                                    <td>
+                                        @(enfermedad.CodigoCIE10
+                                            ?? "No registrado")
+                                    </td>
+
+                                    <td>
+                                        @enfermedad.FechaIdentificacion.ToString("dd/MM/yyyy")
+                                    </td>
+
+                                    <td>
+
+                                        @if (enfermedad.Activa)
+                                        {
+                                            <span class="badge bg-warning text-dark">
+                                                Activa
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">
+                                                Inactiva
+                                            </span>
+                                        }
+
+                                    </td>
+
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+            }
+
+        </div>
+    </div>
+
+</div>
