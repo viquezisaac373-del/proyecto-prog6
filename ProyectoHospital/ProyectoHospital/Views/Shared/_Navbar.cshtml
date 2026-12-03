@@ -1,8 +1,13 @@
+
 <nav class="navbar navbar-expand-sm navbar-light bg-light border-bottom mb-4"
      aria-label="Navegación principal">
     <div class="container">
         <a class="navbar-brand" asp-controller="Home" asp-action="Index">
-            <img src="~/images/favicon.png" alt="Logo-hospital" width="35" height="35" class="d-inline-block align-top me-2" />
+            <img src="~/images/favicon.png"
+                 alt="Logo-hospital"
+                 width="35"
+                 height="35"
+                 class="d-inline-block align-top me-2" />
             Hospinomenal
         </a>
 
@@ -18,13 +23,19 @@
 
         <div class="collapse navbar-collapse" id="menuPrincipal">
             <ul class="navbar-nav me-auto">
+
                 <li class="nav-item">
                     <a class="nav-link" asp-controller="Home" asp-action="Index">
                         Inicio
                     </a>
                 </li>
-                @if (User.IsInRole("Administrador") || User.IsInRole("Medico") ||
-                     User.IsInRole("Médico") || User.IsInRole("Secretaria"))
+
+                @if (User.IsInRole("Administrador") ||
+                     User.IsInRole("Medico") ||
+                     User.IsInRole("Médico") ||
+                     User.IsInRole("Secretaria") ||
+                     User.IsInRole("Recepcion") ||
+                     User.IsInRole("Cliente"))
                 {
                     <li class="nav-item">
                         <a class="nav-link" asp-controller="Modulos" asp-action="Index">
@@ -32,115 +43,30 @@
                         </a>
                     </li>
                 }
-                @if (User.IsInRole("Administrador"))
-                {
-                    <li class="nav-item">
-                       <a class="nav-link" asp-controller="Pacientes" asp-action="Index">
-                        Pacientes
-                       </a>
-                    </li>
 
-    <li class="nav-item">
-        <a class="nav-link" asp-controller="Visitantes" asp-action="Index">
-            Visitantes
-        </a>
-    </li>
-}
-                @if (User.IsInRole("Administrador") || User.IsInRole("Medico") ||
-                     User.IsInRole("Médico") || User.IsInRole("Secretaria") || User.IsInRole("Recepcion"))
-                {
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="Citas" asp-action="Index">
-                            Citas
-                        </a>
-                    </li>
-                }
-                @if (!User.IsInRole("Administrador") &&
-                     (User.IsInRole("Medico") || User.IsInRole("Médico") || User.IsInRole("Secretaria") ||
-                      User.IsInRole("Recepcion") || User.IsInRole("Cliente")))
-                {
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="Notificaciones" asp-action="Index">
-                            Notificaciones
-                            @await Component.InvokeAsync("ContadorNotificaciones")
-                        </a>
-                    </li>
-                }
-                @if (User.IsInRole("Administrador") || User.IsInRole("Medico") ||
-                     User.IsInRole("Médico") || User.IsInRole("Secretaria"))
-                {
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="DisponibilidadMedica" asp-action="Index">
-                            Horarios médicos
-                        </a>
-                    </li>
-                }
-                @if (User.IsInRole("Medico") || User.IsInRole("Médico"))
-                {
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="RecomendacionesReposo" asp-action="Index">
-                            Reposo médico
-                        </a>
-                    </li>
-                }
-                @if (User.IsInRole("Cliente"))
-                {
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="CuentaCliente" asp-action="MiCuenta">Mi cuenta</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="CuentaCliente" asp-action="Catalogo">Catálogo</a>
-                    </li>
-                }
-                @if (User.IsInRole("Administrador") || User.IsInRole("Medico") ||
-                     User.IsInRole("Médico") || User.IsInRole("Secretaria"))
-                {
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="RecienNacidos" asp-action="Index">
-                            Recién nacidos
-                        </a>
-                    </li>
-                }
                 <li class="nav-item">
                     <a class="nav-link" asp-controller="Home" asp-action="Informacion">
                         Información
                     </a>
                 </li>
-                @if (User.IsInRole("Administrador"))
-                {
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="Proveedores" asp-action="Index">
-                            Proveedores
-                        </a>
-                    </li>
-                }
-                @if (User.IsInRole("Administrador"))
-                {
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="Usuarios" asp-action="Index">
-                            Usuarios
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="Bitacoras" asp-action="Index">
-                            Bitácoras
-                        </a>
-                    </li>
-                }
+
             </ul>
 
             @if (User.Identity?.IsAuthenticated == true)
             {
                 <div class="d-flex align-items-center gap-2">
                     <span class="navbar-text">@User.Identity.Name</span>
+
                     <form asp-controller="Account"
                           asp-action="Logout"
                           asp-antiforgery="true"
                           method="post"
                           class="m-0">
+
                         <button type="submit" class="btn btn-outline-primary">
                             Cerrar sesión
                         </button>
+
                     </form>
                 </div>
             }
