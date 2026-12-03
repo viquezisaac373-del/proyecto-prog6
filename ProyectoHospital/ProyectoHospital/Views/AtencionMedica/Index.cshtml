@@ -59,9 +59,11 @@
 
     </form>
 
-    <div class="row g-3 mb-4">
+    <!-- CONTADORES DE CITAS -->
 
-        <div class="col-md-3">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-5 g-3 mb-4">
+
+        <div class="col">
             <div class="card h-100">
                 <div class="card-body">
                     <h6>Programadas</h6>
@@ -72,7 +74,7 @@
             </div>
         </div>
 
-        <div class="col-md-3">
+        <div class="col">
             <div class="card h-100">
                 <div class="card-body">
                     <h6>En espera</h6>
@@ -83,7 +85,7 @@
             </div>
         </div>
 
-        <div class="col-md-3">
+        <div class="col">
             <div class="card h-100">
                 <div class="card-body">
                     <h6>En atención</h6>
@@ -94,7 +96,7 @@
             </div>
         </div>
 
-        <div class="col-md-3">
+        <div class="col">
             <div class="card h-100">
                 <div class="card-body">
                     <h6>Atendidas</h6>
@@ -105,7 +107,20 @@
             </div>
         </div>
 
+        <div class="col">
+            <div class="card h-100">
+                <div class="card-body text-danger">
+                    <h6>No asistieron</h6>
+                    <h3>
+                        @Model.Count(c => c.Estado == "NoAsistio")
+                    </h3>
+                </div>
+            </div>
+        </div>
+
     </div>
+
+    <!-- LISTADO DE CITAS MEDICAS -->
 
     <div class="card">
         <div class="card-body">
@@ -150,6 +165,7 @@
                                 "EnEspera" => "bg-warning text-dark",
                                 "EnAtencion" => "bg-info text-dark",
                                 "Atendida" => "bg-success",
+                                "NoAsistio" => "bg-danger",
                                 _ => "bg-secondary"
                             };
 
@@ -157,8 +173,20 @@
                             {
                                 "EnEspera" => "En espera",
                                 "EnAtencion" => "En atención",
+                                "NoAsistio" => "No asistió",
                                 _ => cita.Estado
                             };
+
+                            string textoBoton = cita.Estado switch
+                            {
+                                "Atendida" => "Ver atención",
+                                "NoAsistio" => "Ver detalle",
+                                _ => "Gestionar atención"
+                            };
+
+                            string claseBoton = cita.Estado == "NoAsistio"
+                                ? "btn btn-sm btn-outline-secondary"
+                                : "btn btn-sm btn-primary";
 
                             <tr>
                                 <td>@cita.CitaId</td>
@@ -193,11 +221,9 @@
                                 <td>
                                     <a asp-action="Atender"
                                        asp-route-id="@cita.CitaId"
-                                       class="btn btn-sm btn-primary">
+                                       class="@claseBoton">
 
-                                        @(cita.Estado == "Atendida"
-                                            ? "Ver atención"
-                                            : "Gestionar atención")
+                                        @textoBoton
 
                                     </a>
                                 </td>

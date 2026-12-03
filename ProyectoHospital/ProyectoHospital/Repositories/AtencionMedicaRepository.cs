@@ -70,12 +70,13 @@ namespace ProyectoHospital.Repositories
               AND e.EsMedico = 1
 
               AND c.Estado IN
-              (
-                  N'Programada',
-                  N'EnEspera',
-                  N'EnAtencion',
-                  N'Atendida'
-              )
+                (
+                    N'Programada',
+                    N'EnEspera',
+                    N'EnAtencion',
+                    N'Atendida',
+                    N'NoAsistio'
+                )
 
               AND EXISTS
               (
@@ -86,14 +87,21 @@ namespace ProyectoHospital.Repositories
                   INNER JOIN dbo.Roles AS r
                       ON r.RolId = ur.RolId
                   WHERE u.UsuarioId = @UsuarioId
-                    AND u.EmpleadoId = c.EmpleadoId
                     AND u.Activo = 1
                     AND r.Activo = 1
-                    AND r.Nombre_del_Rol = N'Medico'
+                    AND
+                    (
+                        r.Nombre_del_Rol = N'Administrador'
+                        OR
+                        (
+                            r.Nombre_del_Rol = N'Medico'
+                            AND u.EmpleadoId = c.EmpleadoId
+                        )
+                    )
               )";
 
         // =================================================
-        // 2. LISTAR CITAS DEL MEDICO AUTENTICADO
+        // 2. LISTAR CITAS SEGUN EL ROL AUTENTICADO
         // =================================================
 
         public Task<List<CitaAtencionResumen>> ListarAsync(
@@ -163,7 +171,12 @@ namespace ProyectoHospital.Repositories
                     c.Observaciones,
                     c.ResultadosConsulta,
                     c.EnfermedadId,
-                    c.IndicacionesControl"
+                    c.IndicacionesControl,
+                    (
+                        SELECT enf.Nombre
+                        FROM dbo.Enfermedades AS enf
+                        WHERE enf.EnfermedadId = c.EnfermedadId
+                    ) AS NombreEnfermedad"
                         + OrigenCitas + @"
 
                     AND c.CitaId = @CitaId;";
@@ -217,7 +230,10 @@ namespace ProyectoHospital.Repositories
                                 };
 
                             detalle = new AtencionMedicaDetalle(
-                                cita, formulario);
+    cita, formulario)
+                            {
+                                NombreEnfermedad = TextoNulo(lector, 19)
+                            };
                         }
                     }
 
@@ -275,14 +291,45 @@ namespace ProyectoHospital.Repositories
         // 4. REGISTRAR LLEGADA
         // =================================================
 
-        public Task RegistrarLlegadaAsync(
-            int citaId,
-            int usuarioId)
+        public Task<string> RegistrarLlegadaAsync(
+    int citaId,
+    int usuarioId)
         {
-            return EjecutarAsync(
-                "dbo.usp_RegistrarLlegadaPaciente",
-                citaId,
-                usuarioId);
+            return ConUsuarioAsync(usuarioId, async conexion =>
+            {
+                await using var comando =
+                    new SqlCommand(
+                        "dbo.usp_RegistrarLlegadaPaciente",
+                        conexion);
+
+                comando.CommandType =
+                    CommandType.StoredProcedure;
+
+                comando.Parameters.Add(
+                    "@CitaId", SqlDbType.Int).Value =
+                    citaId;
+
+                await using var lector =
+                    await comando.ExecuteReaderAsync();
+
+                if (!await lector.ReadAsync())
+                {
+                    throw new InvalidOperationException(
+                        "No se recibió el resultado del registro de llegada.");
+                }
+
+                string estado = lector.GetString(
+                    lector.GetOrdinal("Estado"));
+
+                if (estado != "EnEspera" &&
+                    estado != "NoAsistio")
+                {
+                    throw new InvalidOperationException(
+                        "Se recibió un estado de cita inesperado.");
+                }
+
+                return estado;
+            });
         }
 
         // =================================================
@@ -395,18 +442,29 @@ namespace ProyectoHospital.Repositories
                     (
                         SELECT 1
                         FROM dbo.Usuarios AS u
-                        INNER JOIN dbo.Empleados AS e
-                            ON e.EmpleadoId = u.EmpleadoId
                         INNER JOIN dbo.UsuarioRol AS ur
                             ON ur.UsuarioId = u.UsuarioId
                         INNER JOIN dbo.Roles AS r
                             ON r.RolId = ur.RolId
                         WHERE u.UsuarioId = @UsuarioId
                           AND u.Activo = 1
-                          AND e.Activo = 1
-                          AND e.EsMedico = 1
                           AND r.Activo = 1
-                          AND r.Nombre_del_Rol = N'Medico'
+                          AND
+                          (
+                              r.Nombre_del_Rol = N'Administrador'
+                              OR
+                              (
+                                  r.Nombre_del_Rol = N'Medico'
+                                  AND EXISTS
+                                  (
+                                      SELECT 1
+                                      FROM dbo.Empleados AS e
+                                      WHERE e.EmpleadoId = u.EmpleadoId
+                                        AND e.Activo = 1
+                                        AND e.EsMedico = 1
+                                  )
+                              )
+                          )
                     )
 
                     ORDER BY Nombre;";

@@ -85,7 +85,10 @@ namespace ProyectoHospital.Models.ViewModels
     public record AtencionMedicaDetalle(
         CitaAtencionResumen Cita,
         AtencionMedicaFormViewModel Formulario
-    );
+    )
+    {
+        public string? NombreEnfermedad { get; init; }
+    }
 
     // CATALOGO DE ENFERMEDADES.
 

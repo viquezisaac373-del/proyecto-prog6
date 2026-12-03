@@ -44,6 +44,9 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.AtencionMedicaRepository>();
 
+// Actualización automática de citas vencidas.
+builder.Services.AddHostedService<
+    ProyectoHospital.Services.CitasVencidasService>();
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.NotificacionRepository>();
 

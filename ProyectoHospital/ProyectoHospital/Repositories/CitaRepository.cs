@@ -241,114 +241,121 @@ namespace ProyectoHospital.Repositories
                             "La cita de origen no es válida.");
 
                     const string sqlValidarSeguimiento = @"
-                SELECT CASE
+    SELECT CASE
 
-                    WHEN NOT EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.Citas WITH (UPDLOCK, HOLDLOCK)
-                        WHERE CitaId = @CitaOrigenId
-                    )
-                    THEN N'La cita de origen no existe.'
+        WHEN NOT EXISTS
+        (
+            SELECT 1
+            FROM dbo.Citas WITH (UPDLOCK, HOLDLOCK)
+            WHERE CitaId = @CitaOrigenId
+        )
+        THEN N'La cita de origen no existe.'
 
-                    WHEN NOT EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.Citas AS c WITH (UPDLOCK, HOLDLOCK)
-                        INNER JOIN dbo.Usuarios AS u
-                            ON u.EmpleadoId = c.EmpleadoId
-                        INNER JOIN dbo.Empleados AS e
-                            ON e.EmpleadoId = u.EmpleadoId
-                        INNER JOIN dbo.UsuarioRol AS ur
-                            ON ur.UsuarioId = u.UsuarioId
-                        INNER JOIN dbo.Roles AS r
-                            ON r.RolId = ur.RolId
-                        WHERE c.CitaId = @CitaOrigenId
-                          AND u.UsuarioId = @UsuarioId
-                          AND u.Activo = 1
-                          AND e.Activo = 1
-                          AND e.EsMedico = 1
-                          AND r.Activo = 1
-                          AND r.Nombre_del_Rol = N'Medico'
-                    )
-                    THEN N'No está autorizado para programar este seguimiento.'
+        WHEN NOT EXISTS
+        (
+            SELECT 1
+            FROM dbo.Citas AS c WITH (UPDLOCK, HOLDLOCK)
+            INNER JOIN dbo.Empleados AS e
+                ON e.EmpleadoId = c.EmpleadoId
+            INNER JOIN dbo.Usuarios AS u
+                ON u.UsuarioId = @UsuarioId
+            INNER JOIN dbo.UsuarioRol AS ur
+                ON ur.UsuarioId = u.UsuarioId
+            INNER JOIN dbo.Roles AS r
+                ON r.RolId = ur.RolId
+            WHERE c.CitaId = @CitaOrigenId
+              AND u.Activo = 1
+              AND e.Activo = 1
+              AND e.EsMedico = 1
+              AND r.Activo = 1
+              AND
+              (
+                  r.Nombre_del_Rol = N'Administrador'
+                  OR
+                  (
+                      r.Nombre_del_Rol = N'Medico'
+                      AND u.EmpleadoId = c.EmpleadoId
+                  )
+              )
+        )
+        THEN N'No está autorizado para programar este seguimiento.'
 
-                    WHEN NOT EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.Citas
-                        WHERE CitaId = @CitaOrigenId
-                          AND PacienteId = @PacienteId
-                    )
-                    THEN N'El seguimiento debe pertenecer al mismo paciente.'
+        WHEN NOT EXISTS
+        (
+            SELECT 1
+            FROM dbo.Citas
+            WHERE CitaId = @CitaOrigenId
+              AND PacienteId = @PacienteId
+        )
+        THEN N'El seguimiento debe pertenecer al mismo paciente.'
 
-                    WHEN NOT EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.Citas
-                        WHERE CitaId = @CitaOrigenId
-                          AND EmpleadoId = @EmpleadoId
-                    )
-                    THEN N'El seguimiento debe asignarse al médico responsable.'
+        WHEN NOT EXISTS
+        (
+            SELECT 1
+            FROM dbo.Citas
+            WHERE CitaId = @CitaOrigenId
+              AND EmpleadoId = @EmpleadoId
+        )
+        THEN N'El seguimiento debe asignarse al médico responsable.'
 
-                    WHEN NOT EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.Citas
-                        WHERE CitaId = @CitaOrigenId
-                          AND Estado = N'Atendida'
-                          AND HoraFinAtencion IS NOT NULL
-                    )
-                    THEN N'La cita original debe estar finalizada.'
+        WHEN NOT EXISTS
+        (
+            SELECT 1
+            FROM dbo.Citas
+            WHERE CitaId = @CitaOrigenId
+              AND Estado = N'Atendida'
+              AND HoraFinAtencion IS NOT NULL
+        )
+        THEN N'La cita original debe estar finalizada.'
 
-                    WHEN NOT EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.Citas
-                        WHERE CitaId = @CitaOrigenId
-                          AND RequiereControl = 1
-                          AND FechaControlSugerida IS NOT NULL
-                    )
-                    THEN N'La cita original no requiere seguimiento.'
+        WHEN NOT EXISTS
+        (
+            SELECT 1
+            FROM dbo.Citas
+            WHERE CitaId = @CitaOrigenId
+              AND RequiereControl = 1
+              AND FechaControlSugerida IS NOT NULL
+        )
+        THEN N'La cita original no requiere seguimiento.'
 
-                    WHEN @FechaHora <= SYSDATETIME()
-                    THEN N'La fecha del seguimiento debe ser futura.'
+        WHEN @FechaHora <= SYSDATETIME()
+        THEN N'La fecha del seguimiento debe ser futura.'
 
-                    WHEN EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.Citas
-                        WHERE CitaId = @CitaOrigenId
-                          AND
-                          (
-                              @FechaHora <= Fecha_Hora
-                              OR @FechaHora <= HoraFinAtencion
-                              OR CONVERT(DATE, @FechaHora)
-                                  < FechaControlSugerida
-                          )
-                    )
-                    THEN N'La fecha no cumple con el control médico indicado.'
+        WHEN EXISTS
+        (
+            SELECT 1
+            FROM dbo.Citas
+            WHERE CitaId = @CitaOrigenId
+              AND
+              (
+                  @FechaHora <= Fecha_Hora
+                  OR @FechaHora <= HoraFinAtencion
+                  OR CONVERT(DATE, @FechaHora)
+                      < FechaControlSugerida
+              )
+        )
+        THEN N'La fecha no cumple con el control médico indicado.'
 
-                    WHEN EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.SeguimientosCitas AS s
-                            WITH (UPDLOCK, HOLDLOCK)
-                        INNER JOIN dbo.Citas AS c
-                            WITH (UPDLOCK, HOLDLOCK)
-                            ON c.CitaId = s.CitaSeguimientoId
-                        WHERE s.CitaOrigenId = @CitaOrigenId
-                          AND c.Estado IN
-                          (
-                              N'Programada',
-                              N'EnEspera',
-                              N'EnAtencion'
-                          )
-                    )
-                    THEN N'La cita ya tiene un seguimiento activo.'
+        WHEN EXISTS
+        (
+            SELECT 1
+            FROM dbo.SeguimientosCitas AS s
+                WITH (UPDLOCK, HOLDLOCK)
+            INNER JOIN dbo.Citas AS c
+                WITH (UPDLOCK, HOLDLOCK)
+                ON c.CitaId = s.CitaSeguimientoId
+            WHERE s.CitaOrigenId = @CitaOrigenId
+              AND c.Estado IN
+              (
+                  N'Programada',
+                  N'EnEspera',
+                  N'EnAtencion'
+              )
+        )
+        THEN N'La cita ya tiene un seguimiento activo.'
 
-                    ELSE NULL
-                END;";
+        ELSE NULL
+    END;";
 
                     await using var comando = new SqlCommand(
                         sqlValidarSeguimiento,

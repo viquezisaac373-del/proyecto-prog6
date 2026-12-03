@@ -399,7 +399,32 @@
 
         </div>
     }
+    <!-- CITA PERDIDA POR INASISTENCIA -->
+    @if (cita.Estado == "NoAsistio")
+    {
+        <div class="alert alert-danger mb-4">
 
+            <h5>Cita perdida por inasistencia</h5>
+
+            <p>
+                El paciente no registró su llegada dentro
+                del horario permitido.
+            </p>
+
+            <p>
+                La llegada debe registrarse como máximo
+                15 minutos antes de la hora programada.
+                No se permiten llegadas tardías.
+            </p>
+
+            <p class="mb-0">
+                Para recibir atención médica, el paciente
+                deberá solicitar una nueva cita.
+            </p>
+
+        </div>
+    }
+    }
     <!-- CONSULTA FINALIZADA -->
     @if (cita.Estado == "Atendida")
     {
@@ -418,6 +443,11 @@
                 <h6>Diagnóstico</h6>
                 <p class="text-break">
                     @Model.Formulario.Diagnostico
+                </p>
+
+                <h6>Enfermedad diagnosticada</h6>
+                <p class="text-break">
+                    @(Model.NombreEnfermedad ?? "Sin enfermedad registrada")
                 </p>
 
                 <h6>Observaciones</h6>

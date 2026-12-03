@@ -7,7 +7,7 @@ using System.Security.Claims;
 
 namespace ProyectoHospital.Controllers
 {
-    [Authorize(Roles = "Medico,Médico")]
+    [Authorize(Roles = "Administrador,Medico,Médico")]
     [AutoValidateAntiforgeryToken]
     [ResponseCache(
         NoStore = true,
@@ -130,16 +130,56 @@ namespace ProyectoHospital.Controllers
         // =================================================
 
         [HttpPost]
-        public Task<IActionResult> RegistrarLlegada(int id)
+        public async Task<IActionResult> RegistrarLlegada(int id)
         {
-            return EjecutarCambioAsync(
-                id,
-                "REGISTRAR_LLEGADA",
-                "La llegada del paciente se registró correctamente.",
-                usuarioId =>
-                    _atencion.RegistrarLlegadaAsync(
+            int? usuarioId = ObtenerUsuarioId();
+
+            if (!usuarioId.HasValue)
+                return Forbid();
+
+            if (id <= 0)
+                return BadRequest();
+
+            try
+            {
+                string estado =
+                    await _atencion.RegistrarLlegadaAsync(
                         id,
-                        usuarioId));
+                        usuarioId.Value);
+
+                if (estado == "NoAsistio")
+                {
+                    TempData["Error"] =
+                        "El paciente perdió la cita por llegar " +
+                        "después de la hora programada.";
+                }
+                else
+                {
+                    TempData["Exito"] =
+                        "La llegada del paciente se registró correctamente.";
+                }
+            }
+            catch (SqlException ex)
+            {
+                RegistrarError("REGISTRAR_LLEGADA", ex);
+
+                if (EsErrorAutorizacion(ex.Number))
+                    return Forbid();
+
+                TempData["Error"] =
+                    ObtenerMensajeSeguro(ex);
+            }
+            catch (Exception ex)
+            {
+                RegistrarError("REGISTRAR_LLEGADA", ex);
+
+                TempData["Error"] =
+                    "No fue posible registrar la llegada del paciente.";
+            }
+
+            return RedirectToAction(
+                nameof(Atender),
+                new { id });
         }
 
         // =================================================
@@ -741,8 +781,8 @@ namespace ProyectoHospital.Controllers
             // No mostrar errores internos de SQL Server.
 
             bool errorConocido =
-                ex.Number is >= 53010 and <= 53016 ||
-                ex.Number is >= 53020 and <= 53029 ||
+                ex.Number is >= 53010 and <= 53019 ||
+                ex.Number is >= 53020 and <= 53030 ||
                 ex.Number is >= 53040 and <= 53055 ||
                 ex.Number is >= 53070 and <= 53085 ||
                 ex.Number is >= 53090 and <= 53095;
