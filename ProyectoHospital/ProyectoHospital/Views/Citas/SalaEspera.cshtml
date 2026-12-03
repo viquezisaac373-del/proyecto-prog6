@@ -1,0 +1,53 @@
+@model SalaEsperaViewModel
+@{
+    ViewData["Title"] = "Sala de espera";
+}
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+        <div>
+            <h2>Sala de espera</h2>
+            <p class="text-muted mb-0">
+                @(Model.SoloPropias
+                    ? "Sus pacientes de hoy que están esperando o en atención."
+                    : "Pacientes de hoy que están esperando o en atención.")
+                Se actualiza cada minuto.
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-primary" asp-action="Index">Ver citas</a>
+            <a class="btn btn-primary" asp-action="SalaEspera">Actualizar</a>
+        </div>
+    </div>
+
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success" role="status">@exito</div>
+    }
+
+    <div id="salaEspera" data-url="@Url.Action("SalaEspera")">
+        <partial name="_SalaEspera" model="Model" />
+    </div>
+</div>
+
+@if (Model.PuedeAtender)
+{
+    <div class="modal fade" id="modalCita" tabindex="-1" aria-labelledby="modalCitaTitulo" aria-hidden="true"
+         data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content citas-modal">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="modalCitaTitulo">Cita</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" data-modal-cuerpo></div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/citas.js" asp-append-version="true"></script>
+    <script src="~/js/sala-espera.js" asp-append-version="true"></script>
+}

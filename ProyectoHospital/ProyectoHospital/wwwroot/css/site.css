@@ -351,3 +351,38 @@ footer {
         background: var(--superficie);
         border-left: 4px solid var(--boton);
     }
+
+.sala-indicador {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    height: 100%;
+    padding: .85rem 1rem;
+    background: #fff;
+    border: 1px solid var(--detalle);
+    border-radius: .375rem;
+}
+
+.sala-indicador-numero {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--texto);
+}
+
+.sala-indicador-alerta {
+    color: #842029;
+    background: #f8d7da;
+    border-color: #f5c2c7;
+}
+
+    .sala-indicador-alerta .sala-indicador-numero {
+        color: #842029;
+    }
+
+.sala-fila-alerta > td {
+    background: #fdecee;
+}
+
+    .sala-fila-alerta > td:first-child {
+        box-shadow: inset 4px 0 0 #dc3545;
+    }

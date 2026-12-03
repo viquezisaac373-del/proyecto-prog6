@@ -301,6 +301,41 @@ namespace ProyectoHospital.Controllers
         }
 
         [HttpGet]
+        public async Task<IActionResult> SalaEspera()
+        {
+            var modelo = new SalaEsperaViewModel { PuedeAtender = PuedeAtender() };
+
+            try
+            {
+                int? medico = null;
+
+                if (!PuedeGestionar())
+                {
+                    medico = await ObtenerMedicoActualAsync();
+                    modelo.SoloPropias = true;
+
+                    if (medico is null)
+                    {
+                        modelo.Error = "Su usuario no está vinculado a un médico activo. Solicite al administrador que lo vincule.";
+                        return SalaEsperaResultado(modelo);
+                    }
+                }
+
+                modelo.Pacientes = await _citas.ObtenerSalaEsperaAsync(medico);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al consultar la sala de espera.");
+                modelo.Error = "No fue posible consultar la sala de espera. Intente de nuevo o contacte al administrador.";
+            }
+
+            return SalaEsperaResultado(modelo);
+        }
+
+        private IActionResult SalaEsperaResultado(SalaEsperaViewModel modelo) =>
+            EsAjax() ? PartialView("_SalaEspera", modelo) : View(modelo);
+
+        [HttpGet]
         [Authorize(Roles = RolesGestion)]
         public async Task<IActionResult> RegistrarLlegada(int id)
         {

@@ -42,6 +42,19 @@
                        class="btn btn-primary mt-auto">Ver citas</a>
                 </div>
             </div>
+
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Sala de espera</h2>
+                    <p>
+                        @(esMedico && !esAdmin
+                            ? "Ver sus pacientes que están esperando o en atención, con el tiempo de espera."
+                            : "Ver los pacientes de hoy que están esperando o en atención, con el tiempo de espera y las advertencias de 60 minutos.")
+                    </p>
+                    <a asp-controller="Citas" asp-action="SalaEspera"
+                       class="btn btn-primary mt-auto">Ver sala de espera</a>
+                </div>
+            </div>
         }
 
         @if (esAdmin)

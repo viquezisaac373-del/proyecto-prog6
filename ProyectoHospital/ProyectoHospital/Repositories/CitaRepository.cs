@@ -252,6 +252,66 @@ namespace ProyectoHospital.Repositories
             }
         }
 
+        public async Task<List<PacienteEnEspera>> ObtenerSalaEsperaAsync(int? medicoId)
+        {
+            const string sql = @"
+                SELECT v.CitaId,
+                       c.Fecha_Hora,
+                       v.TipoCita,
+                       v.Estado,
+                       c.Motivo,
+                       v.HoraLlegada,
+                       v.HoraInicioAtencion,
+                       v.MinutosEspera,
+                       v.AdvertenciaRevision,
+                       CONCAT(p.Nombre, N' ', p.Apellidos) AS Paciente,
+                       p.Numero_Identificacion,
+                       c.EmpleadoId,
+                       CONCAT(e.Nombre, N' ', e.Apellidos) AS Medico
+                FROM dbo.vw_EsperaCitas v
+                JOIN dbo.Citas c ON c.CitaId = v.CitaId
+                JOIN dbo.Pacientes p ON p.PacienteId = c.PacienteId
+                JOIN dbo.Empleados e ON e.EmpleadoId = c.EmpleadoId
+                WHERE v.Estado IN (N'EnEspera', N'EnAtencion')
+                  AND CAST(v.HoraLlegada AS DATE) = CAST(SYSDATETIME() AS DATE)
+                  AND (@MedicoId IS NULL OR c.EmpleadoId = @MedicoId)
+                ORDER BY CASE v.Estado WHEN N'EnEspera' THEN 0 ELSE 1 END,
+                         v.HoraLlegada,
+                         v.CitaId;";
+
+            var pacientes = new List<PacienteEnEspera>();
+
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+
+            await using var comando = new SqlCommand(sql, conexion);
+            comando.Parameters.Add("@MedicoId", SqlDbType.Int).Value = (object?)medicoId ?? DBNull.Value;
+
+            await using var lector = await comando.ExecuteReaderAsync();
+
+            while (await lector.ReadAsync())
+            {
+                pacientes.Add(new PacienteEnEspera
+                {
+                    CitaId = lector.GetInt32(0),
+                    FechaHora = lector.GetDateTime(1),
+                    TipoCita = lector.GetString(2),
+                    Estado = lector.GetString(3),
+                    Motivo = lector.GetString(4),
+                    HoraLlegada = lector.GetDateTime(5),
+                    HoraInicioAtencion = lector.IsDBNull(6) ? null : lector.GetDateTime(6),
+                    MinutosEspera = Math.Max(0, lector.GetInt32(7)),
+                    Advertencia = lector.GetInt32(8) == 1,
+                    Paciente = lector.GetString(9),
+                    Identificacion = lector.IsDBNull(10) ? null : lector.GetString(10),
+                    EmpleadoId = lector.GetInt32(11),
+                    Medico = lector.GetString(12)
+                });
+            }
+
+            return pacientes;
+        }
+
         public async Task<CitaResumen?> ObtenerResumenAsync(int citaId)
         {
             await using var conexion = new SqlConnection(_connectionString);

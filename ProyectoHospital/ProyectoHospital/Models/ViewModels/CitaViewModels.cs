@@ -131,6 +131,40 @@ namespace ProyectoHospital.Models.ViewModels
         };
     }
 
+    public class PacienteEnEspera
+    {
+        public int CitaId { get; set; }
+        public DateTime FechaHora { get; set; }
+        public string TipoCita { get; set; } = string.Empty;
+        public string Estado { get; set; } = string.Empty;
+        public string Motivo { get; set; } = string.Empty;
+        public DateTime HoraLlegada { get; set; }
+        public DateTime? HoraInicioAtencion { get; set; }
+        public int MinutosEspera { get; set; }
+        public bool Advertencia { get; set; }
+        public string Paciente { get; set; } = string.Empty;
+        public string? Identificacion { get; set; }
+        public int EmpleadoId { get; set; }
+        public string Medico { get; set; } = string.Empty;
+
+        public string TextoEspera => MinutosEspera < 60
+            ? $"{MinutosEspera} min"
+            : $"{MinutosEspera / 60} h {MinutosEspera % 60:00} min";
+    }
+
+    public class SalaEsperaViewModel
+    {
+        public List<PacienteEnEspera> Pacientes { get; set; } = new();
+        public bool PuedeAtender { get; set; }
+        public bool SoloPropias { get; set; }
+        public string? Error { get; set; }
+        public DateTime Actualizado { get; set; } = DateTime.Now;
+
+        public int EnEspera => Pacientes.Count(p => p.Estado == "EnEspera");
+        public int EnAtencion => Pacientes.Count(p => p.Estado == "EnAtencion");
+        public int Advertencias => Pacientes.Count(p => p.Advertencia);
+    }
+
     public class CitaEdicionViewModel
     {
         public int CitaId { get; set; }

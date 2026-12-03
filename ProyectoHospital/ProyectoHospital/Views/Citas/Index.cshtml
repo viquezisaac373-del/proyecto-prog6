@@ -14,6 +14,7 @@
             </p>
         </div>
         <div class="d-flex gap-2">
+            <a class="btn btn-outline-primary" asp-action="SalaEspera">Sala de espera</a>
             <a class="btn btn-outline-primary" href="@(Context.Request.Path + Context.Request.QueryString)">Actualizar</a>
             @if (Model.PuedeRegistrar)
             {
