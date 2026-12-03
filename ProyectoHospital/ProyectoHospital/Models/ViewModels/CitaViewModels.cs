@@ -22,8 +22,13 @@ namespace ProyectoHospital.Models.ViewModels
         public int EmpleadoId { get; set; }
         public string Medico { get; set; } = string.Empty;
         public string? Especialidad { get; set; }
+        public DateTime? HoraLlegada { get; set; }
+        public DateTime? HoraInicioAtencion { get; set; }
+        public DateTime? HoraFinAtencion { get; set; }
 
         public DateTime FechaHoraFin => FechaHora.AddMinutes(DuracionMin);
+
+        public bool PuedeRegistrarLlegada => Estado == "Programada" && FechaHora.Date == DateTime.Today;
 
         public bool EsModificable => Estado == "Programada" && FechaHora > DateTime.Now;
     }
@@ -90,6 +95,40 @@ namespace ProyectoHospital.Models.ViewModels
         public string Motivo { get; set; } = string.Empty;
         public string Estado { get; set; } = string.Empty;
         public int? UsuarioRegistroId { get; set; }
+        public DateTime? HoraLlegada { get; set; }
+        public DateTime? HoraInicioAtencion { get; set; }
+    }
+
+    public class CitaEstadoViewModel
+    {
+        public int CitaId { get; set; }
+        public string Paciente { get; set; } = string.Empty;
+        public string Medico { get; set; } = string.Empty;
+        public DateTime FechaHora { get; set; }
+        public string TipoCita { get; set; } = string.Empty;
+        public string Motivo { get; set; } = string.Empty;
+        public DateTime? HoraLlegada { get; set; }
+        public DateTime? HoraInicioAtencion { get; set; }
+
+        [Display(Name = "Diagnóstico")]
+        [StringLength(500, ErrorMessage = "El diagnóstico no puede superar los 500 caracteres.")]
+        public string? Diagnostico { get; set; }
+
+        [Display(Name = "Observaciones")]
+        [StringLength(1000, ErrorMessage = "Las observaciones no pueden superar los 1000 caracteres.")]
+        public string? Observaciones { get; set; }
+
+        public static CitaEstadoViewModel Desde(CitaResumen cita) => new()
+        {
+            CitaId = cita.CitaId,
+            Paciente = cita.Paciente,
+            Medico = cita.Medico,
+            FechaHora = cita.FechaHora,
+            TipoCita = cita.TipoCita,
+            Motivo = cita.Motivo,
+            HoraLlegada = cita.HoraLlegada,
+            HoraInicioAtencion = cita.HoraInicioAtencion
+        };
     }
 
     public class CitaEdicionViewModel
@@ -169,6 +208,7 @@ namespace ProyectoHospital.Models.ViewModels
         public List<OpcionCita> Medicos { get; set; } = new();
         public int Total { get; set; }
         public bool PuedeRegistrar { get; set; }
+        public bool PuedeAtender { get; set; }
         public bool SoloPropias { get; set; }
         public string? Error { get; set; }
         public string? AvisoFiltro { get; set; }

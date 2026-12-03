@@ -55,6 +55,26 @@
             @if (User.Identity?.IsAuthenticated == true)
             {
                 <div class="d-flex align-items-center gap-2">
+                    @if (!User.IsInRole("Administrador") &&
+                         (User.IsInRole("Medico") || User.IsInRole("Médico") || User.IsInRole("Secretaria") ||
+                          User.IsInRole("Recepcion") || User.IsInRole("Cliente")))
+                    {
+                        <div class="notificaciones-contenedor">
+                        <a class="notificaciones-campana" asp-controller="Notificaciones" asp-action="Index"
+                           title="Mis notificaciones" aria-label="Mis notificaciones" aria-haspopup="true"
+                           aria-expanded="false" aria-controls="panelNotificaciones"
+                           data-panel-url="@Url.Action("Panel", "Notificaciones")">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 16 16"
+                                 fill="currentColor" aria-hidden="true">
+                                <path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2zm.995-14.901a1 1 0 1 0-1.99 0A5.002 5.002 0 0 0 3 6c0 1.098-.5 6-2 7h14c-1.5-1-2-5.902-2-7 0-2.42-1.72-4.44-4.005-4.901z" />
+                            </svg>
+                            @await Component.InvokeAsync("ContadorNotificaciones")
+                        </a>
+                        <div class="card shadow panel-notificaciones d-none" id="panelNotificaciones"
+                             role="dialog" aria-label="Notificaciones"></div>
+                        </div>
+                        <script src="~/js/notificaciones.js" asp-append-version="true" defer></script>
+                    }
                     <span class="navbar-text">@User.Identity.Name</span>
 
                     <form asp-controller="Account"

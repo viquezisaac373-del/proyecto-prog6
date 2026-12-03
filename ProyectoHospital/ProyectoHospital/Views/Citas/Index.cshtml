@@ -145,7 +145,7 @@
                                         Estado <span class="citas-flecha">@Model.Flecha("estado")</span>
                                     </a>
                                 </th>
-                                @if (Model.PuedeRegistrar)
+                                @if (Model.PuedeRegistrar || Model.PuedeAtender)
                                 {
                                     <th class="text-end">Acciones</th>
                                 }
@@ -183,18 +183,46 @@
                                         <span class="badge @CitasIndexViewModel.ClaseEstado(c.Estado)">
                                             @CitasIndexViewModel.TextoEstado(c.Estado)
                                         </span>
+                                        @if (c.HoraFinAtencion.HasValue)
+                                        {
+                                            <br /><span class="small text-muted">Finalizó @c.HoraFinAtencion.Value.ToString("HH:mm")</span>
+                                        }
+                                        else if (c.HoraInicioAtencion.HasValue)
+                                        {
+                                            <br /><span class="small text-muted">Inició @c.HoraInicioAtencion.Value.ToString("HH:mm")</span>
+                                        }
+                                        else if (c.HoraLlegada.HasValue)
+                                        {
+                                            <br /><span class="small text-muted">Llegó @c.HoraLlegada.Value.ToString("HH:mm")</span>
+                                        }
                                     </td>
-                                    @if (Model.PuedeRegistrar)
+                                    @if (Model.PuedeRegistrar || Model.PuedeAtender)
                                     {
                                         <td class="text-end text-nowrap">
-                                            @if (c.EsModificable)
+                                            @if (Model.PuedeRegistrar && c.PuedeRegistrarLlegada)
+                                            {
+                                                <a class="btn btn-primary btn-sm" asp-action="RegistrarLlegada" asp-route-id="@c.CitaId"
+                                                   data-modal-url="@Url.Action("RegistrarLlegada", new { id = c.CitaId })">Registrar llegada</a>
+                                            }
+                                            @if (Model.PuedeAtender && c.Estado == "EnEspera")
+                                            {
+                                                <a class="btn btn-primary btn-sm" asp-action="IniciarAtencion" asp-route-id="@c.CitaId"
+                                                   data-modal-url="@Url.Action("IniciarAtencion", new { id = c.CitaId })">Iniciar atención</a>
+                                            }
+                                            @if (Model.PuedeAtender && c.Estado == "EnAtencion")
+                                            {
+                                                <a class="btn btn-success btn-sm" asp-action="FinalizarAtencion" asp-route-id="@c.CitaId"
+                                                   data-modal-url="@Url.Action("FinalizarAtencion", new { id = c.CitaId })">Finalizar atención</a>
+                                            }
+                                            @if (Model.PuedeRegistrar && c.EsModificable)
                                             {
                                                 <a class="btn btn-outline-primary btn-sm" asp-action="Editar" asp-route-id="@c.CitaId"
                                                    data-modal-url="@Url.Action("Editar", new { id = c.CitaId })">Editar</a>
                                                 <a class="btn btn-outline-danger btn-sm" asp-action="Cancelar" asp-route-id="@c.CitaId"
                                                    data-modal-url="@Url.Action("Cancelar", new { id = c.CitaId })">Cancelar</a>
                                             }
-                                            else
+                                            @if (!(Model.PuedeRegistrar && (c.PuedeRegistrarLlegada || c.EsModificable))
+                                                 && !(Model.PuedeAtender && (c.Estado == "EnEspera" || c.Estado == "EnAtencion")))
                                             {
                                                 <span class="small text-muted">—</span>
                                             }
@@ -237,9 +265,10 @@
     }
 </div>
 
-@if (Model.PuedeRegistrar)
+@if (Model.PuedeRegistrar || Model.PuedeAtender)
 {
-    <div class="modal fade" id="modalCita" tabindex="-1" aria-labelledby="modalCitaTitulo" aria-hidden="true">
+    <div class="modal fade" id="modalCita" tabindex="-1" aria-labelledby="modalCitaTitulo" aria-hidden="true"
+         data-bs-backdrop="static" data-bs-keyboard="false">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content citas-modal">
                 <div class="modal-header">

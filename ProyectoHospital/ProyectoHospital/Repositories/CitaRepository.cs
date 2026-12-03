@@ -21,6 +21,9 @@ namespace ProyectoHospital.Repositories
                    c.EmpleadoId,
                    CONCAT(e.Nombre, N' ', e.Apellidos) AS Medico,
                    e.Especialidad,
+                   c.HoraLlegada,
+                   c.HoraInicioAtencion,
+                   c.HoraFinAtencion,
                    COUNT(*) OVER () AS TotalRegistros
             FROM dbo.Citas c
             JOIN dbo.Pacientes p ON p.PacienteId = c.PacienteId
@@ -95,7 +98,7 @@ namespace ProyectoHospital.Repositories
 
             while (await lector.ReadAsync())
             {
-                resultado.Total = lector.GetInt32(12);
+                resultado.Total = lector.GetInt32(15);
                 resultado.Citas.Add(new CitaListado
                 {
                     CitaId = lector.GetInt32(0),
@@ -109,7 +112,10 @@ namespace ProyectoHospital.Repositories
                     Identificacion = lector.IsDBNull(8) ? null : lector.GetString(8),
                     EmpleadoId = lector.GetInt32(9),
                     Medico = lector.GetString(10),
-                    Especialidad = lector.IsDBNull(11) ? null : lector.GetString(11)
+                    Especialidad = lector.IsDBNull(11) ? null : lector.GetString(11),
+                    HoraLlegada = lector.IsDBNull(12) ? null : lector.GetDateTime(12),
+                    HoraInicioAtencion = lector.IsDBNull(13) ? null : lector.GetDateTime(13),
+                    HoraFinAtencion = lector.IsDBNull(14) ? null : lector.GetDateTime(14)
                 });
             }
 
@@ -233,6 +239,7 @@ namespace ProyectoHospital.Repositories
 
                 var aviso = new DatosAviso(citaId, cita.PacienteId, paciente,
                     cita.EmpleadoId, medico.Nombre, inicio, cita.EmpleadoId, medico.Nombre, inicio, null);
+                await RegistrarHistorialAsync(conexion, transaccion, citaId, null, "Programada", usuarioId);
                 await NotificarAsync(conexion, transaccion, TipoAviso.Registro, aviso, usuarioId, usuarioId);
 
                 transaccion.Commit();
@@ -424,6 +431,7 @@ namespace ProyectoHospital.Repositories
                     actual.EmpleadoId, actual.Medico, actual.FechaHora,
                     actual.EmpleadoId, actual.Medico, actual.FechaHora, motivo);
 
+                await RegistrarHistorialAsync(conexion, transaccion, citaId, actual.Estado, "Cancelada", usuarioId);
                 await NotificarAsync(conexion, transaccion, TipoAviso.Cancelacion, aviso, usuarioId, actual.UsuarioRegistroId);
 
                 transaccion.Commit();
@@ -434,6 +442,152 @@ namespace ProyectoHospital.Repositories
                 throw TraducirError(ex);
             }
         }
+
+        public async Task RegistrarLlegadaAsync(int citaId, int usuarioId)
+        {
+            await CambiarEstadoAsync(citaId, usuarioId, null, "Programada", "EnEspera", async (conexion, transaccion, cita) =>
+            {
+                if (cita.FechaHora.Date != DateTime.Today)
+                    throw new InvalidOperationException("La llegada solo se puede registrar el día de la cita.");
+
+                const string sql = @"
+                    UPDATE dbo.Citas
+                    SET Estado = N'EnEspera',
+                        HoraLlegada = @Ahora
+                    WHERE CitaId = @CitaId AND Estado = N'Programada';";
+
+                DateTime ahora = Truncar(DateTime.Now);
+                await ActualizarAsync(conexion, transaccion, sql, cita.CitaId, ("@Ahora", ahora));
+
+                await AuditarAsync(conexion, transaccion, usuarioId, "LLEGADA", cita.CitaId,
+                    new { Estado = cita.Estado },
+                    new { Estado = "EnEspera", HoraLlegada = ahora.ToString("yyyy-MM-dd HH:mm:ss") });
+
+                var aviso = new DatosAviso(cita.CitaId, cita.PacienteId, cita.Paciente,
+                    cita.EmpleadoId, cita.Medico, cita.FechaHora,
+                    cita.EmpleadoId, cita.Medico, cita.FechaHora, null);
+                await NotificarAsync(conexion, transaccion, TipoAviso.Llegada, aviso, usuarioId, null);
+            });
+        }
+
+        public async Task IniciarAtencionAsync(int citaId, int usuarioId, int? medicoAsignado)
+        {
+            await CambiarEstadoAsync(citaId, usuarioId, medicoAsignado, "EnEspera", "EnAtencion", async (conexion, transaccion, cita) =>
+            {
+                const string sql = @"
+                    UPDATE dbo.Citas
+                    SET Estado = N'EnAtencion',
+                        HoraInicioAtencion = @Ahora
+                    WHERE CitaId = @CitaId AND Estado = N'EnEspera';";
+
+                DateTime ahora = Truncar(DateTime.Now);
+                await ActualizarAsync(conexion, transaccion, sql, cita.CitaId, ("@Ahora", ahora));
+
+                await AuditarAsync(conexion, transaccion, usuarioId, "INICIO_ATENCION", cita.CitaId,
+                    new { Estado = cita.Estado },
+                    new { Estado = "EnAtencion", HoraInicioAtencion = ahora.ToString("yyyy-MM-dd HH:mm:ss") });
+            });
+        }
+
+        public async Task FinalizarAtencionAsync(
+            int citaId, string diagnostico, string? observaciones, int usuarioId, int? medicoAsignado)
+        {
+            await CambiarEstadoAsync(citaId, usuarioId, medicoAsignado, "EnAtencion", "Atendida", async (conexion, transaccion, cita) =>
+            {
+                const string sql = @"
+                    UPDATE dbo.Citas
+                    SET Estado = N'Atendida',
+                        HoraFinAtencion = @Ahora,
+                        Diagnostico = @Diagnostico,
+                        Observaciones = @Observaciones
+                    WHERE CitaId = @CitaId AND Estado = N'EnAtencion';";
+
+                DateTime ahora = Truncar(DateTime.Now);
+                await ActualizarAsync(conexion, transaccion, sql, cita.CitaId,
+                    ("@Ahora", ahora),
+                    ("@Diagnostico", diagnostico.Trim()),
+                    ("@Observaciones", string.IsNullOrWhiteSpace(observaciones) ? DBNull.Value : observaciones.Trim()));
+
+                await AuditarAsync(conexion, transaccion, usuarioId, "FIN_ATENCION", cita.CitaId,
+                    new { Estado = cita.Estado },
+                    new
+                    {
+                        Estado = "Atendida",
+                        HoraFinAtencion = ahora.ToString("yyyy-MM-dd HH:mm:ss"),
+                        Diagnostico = diagnostico.Trim(),
+                        Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim()
+                    });
+            });
+        }
+
+        private async Task CambiarEstadoAsync(
+            int citaId, int usuarioId, int? medicoAsignado, string estadoEsperado, string estadoNuevo,
+            Func<SqlConnection, SqlTransaction, CitaResumen, Task> accion)
+        {
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            using var transaccion = conexion.BeginTransaction(IsolationLevel.Serializable);
+
+            try
+            {
+                var cita = await ObtenerResumenAsync(conexion, transaccion, citaId)
+                    ?? throw new InvalidOperationException("La cita no existe.");
+
+                if (medicoAsignado.HasValue && cita.EmpleadoId != medicoAsignado.Value)
+                    throw new InvalidOperationException("Solo el médico asignado puede atender esta cita.");
+
+                if (cita.Estado != estadoEsperado)
+                    throw new InvalidOperationException(
+                        $"No se puede pasar de {CitasIndexViewModel.TextoEstado(cita.Estado).ToLower()} a " +
+                        $"{CitasIndexViewModel.TextoEstado(estadoNuevo).ToLower()}. " +
+                        "Actualice la lista: la cita pudo cambiar de estado.");
+
+                await accion(conexion, transaccion, cita);
+                await RegistrarHistorialAsync(conexion, transaccion, citaId, cita.Estado, estadoNuevo, usuarioId);
+
+                transaccion.Commit();
+            }
+            catch (Exception ex)
+            {
+                transaccion.Rollback();
+                throw TraducirError(ex);
+            }
+        }
+
+        private static async Task ActualizarAsync(
+            SqlConnection conexion, SqlTransaction transaccion, string sql, int citaId,
+            params (string Nombre, object Valor)[] parametros)
+        {
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+
+            foreach (var (nombre, valor) in parametros)
+                comando.Parameters.AddWithValue(nombre, valor);
+
+            if (await comando.ExecuteNonQueryAsync() != 1)
+                throw new InvalidOperationException("La cita cambió de estado. Actualice la lista e intente de nuevo.");
+        }
+
+        private static async Task RegistrarHistorialAsync(
+            SqlConnection conexion, SqlTransaction transaccion,
+            int citaId, string? estadoAnterior, string estadoNuevo, int usuarioId)
+        {
+            const string sql = @"
+                INSERT INTO dbo.HistorialEstadosCitas
+                    (CitaId, EstadoAnterior, EstadoNuevo, UsuarioId)
+                VALUES
+                    (@CitaId, @Anterior, @Nuevo, @UsuarioId);";
+
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+            comando.Parameters.Add("@Anterior", SqlDbType.NVarChar, 30).Value = (object?)estadoAnterior ?? DBNull.Value;
+            comando.Parameters.Add("@Nuevo", SqlDbType.NVarChar, 30).Value = estadoNuevo;
+            comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
+            await comando.ExecuteNonQueryAsync();
+        }
+
+        private static DateTime Truncar(DateTime fecha) =>
+            new(fecha.Year, fecha.Month, fecha.Day, fecha.Hour, fecha.Minute, fecha.Second);
 
         public async Task<HorasDisponiblesResultado> ObtenerHorasDisponiblesAsync(
             int empleadoId, DateTime dia, int? pacienteId, int? excluirCitaId)
@@ -537,7 +691,8 @@ namespace ProyectoHospital.Repositories
             const string sql = @"
                 SELECT c.CitaId, c.PacienteId, CONCAT(p.Nombre, N' ', p.Apellidos),
                        c.EmpleadoId, CONCAT(e.Nombre, N' ', e.Apellidos),
-                       c.Fecha_Hora, c.TipoCita, c.Motivo, c.Estado, c.UsuarioRegistroId
+                       c.Fecha_Hora, c.TipoCita, c.Motivo, c.Estado, c.UsuarioRegistroId,
+                       c.HoraLlegada, c.HoraInicioAtencion
                 FROM dbo.Citas c WITH (UPDLOCK, HOLDLOCK)
                 JOIN dbo.Pacientes p ON p.PacienteId = c.PacienteId
                 JOIN dbo.Empleados e ON e.EmpleadoId = c.EmpleadoId
@@ -562,7 +717,9 @@ namespace ProyectoHospital.Repositories
                 TipoCita = lector.GetString(6),
                 Motivo = lector.GetString(7),
                 Estado = lector.GetString(8),
-                UsuarioRegistroId = lector.IsDBNull(9) ? null : lector.GetInt32(9)
+                UsuarioRegistroId = lector.IsDBNull(9) ? null : lector.GetInt32(9),
+                HoraLlegada = lector.IsDBNull(10) ? null : lector.GetDateTime(10),
+                HoraInicioAtencion = lector.IsDBNull(11) ? null : lector.GetDateTime(11)
             };
         }
 
@@ -648,7 +805,7 @@ namespace ProyectoHospital.Repositories
             await comando.ExecuteNonQueryAsync();
         }
 
-        private enum TipoAviso { Registro, Reprogramacion, Reasignacion, Cancelacion }
+        private enum TipoAviso { Registro, Reprogramacion, Reasignacion, Cancelacion, Llegada }
 
         private sealed record DatosAviso(
             int CitaId, int PacienteId, string Paciente,
@@ -678,11 +835,20 @@ namespace ProyectoHospital.Repositories
             var medicosAnteriores = tipo == TipoAviso.Reasignacion
                 ? await UsuariosDeMedicoAsync(conexion, transaccion, a.EmpleadoAnteriorId)
                 : new List<int>();
-            var clientes = await UsuariosDeClientesAsync(conexion, transaccion, a.PacienteId);
+            var clientes = tipo == TipoAviso.Llegada
+                ? new List<int>()
+                : await UsuariosDeClientesAsync(conexion, transaccion, a.PacienteId);
             var registrante = registranteId.HasValue ? new[] { registranteId.Value } : Array.Empty<int>();
 
             switch (tipo)
             {
+                case TipoAviso.Llegada:
+                    Agregar(new[] { actorId },
+                        $"Llegada registrada: {a.Paciente} llegó a la cita #{a.CitaId} de las {a.FechaNueva:HH:mm} con {a.MedicoNuevo}.");
+                    Agregar(medicosNuevos,
+                        $"{a.Paciente} llegó a la cita #{a.CitaId} de las {a.FechaNueva:HH:mm} y está en espera.");
+                    break;
+
                 case TipoAviso.Registro:
                     Agregar(new[] { actorId },
                         $"Registro realizado: cita #{a.CitaId} para {a.Paciente} con {a.MedicoNuevo} el {ahora}.");

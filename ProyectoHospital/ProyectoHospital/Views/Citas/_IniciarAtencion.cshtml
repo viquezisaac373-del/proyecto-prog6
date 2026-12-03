@@ -1,0 +1,26 @@
+@model CitaEstadoViewModel
+
+<form asp-action="IniciarAtencion" method="post" novalidate data-cita-form data-titulo="Iniciar atención · cita #@Model.CitaId">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="citaId" value="@Model.CitaId" />
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+    <partial name="_ResumenEstado" model="Model" />
+
+    @if (Model.HoraLlegada.HasValue)
+    {
+        <p class="small mb-3">
+            Tiempo de espera: <strong>@((int)(DateTime.Now - Model.HoraLlegada.Value).TotalMinutes) minutos</strong>.
+        </p>
+    }
+
+    <p class="small text-muted">
+        Se guardará la hora actual como inicio de la atención y la cita pasará a <strong>En atención</strong>.
+    </p>
+
+    <div class="d-flex gap-2 justify-content-end">
+        <a class="btn btn-outline-primary" asp-action="Index" data-cerrar>Volver</a>
+        <button type="submit" name="confirmar" value="1" class="btn btn-primary">Iniciar atención</button>
+    </div>
+</form>

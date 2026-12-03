@@ -1,0 +1,20 @@
+@model CitaEstadoViewModel
+
+<div class="citas-resumen mb-3">
+    <div><span class="text-muted">Paciente:</span> @Model.Paciente</div>
+    <div><span class="text-muted">Médico:</span> @Model.Medico</div>
+    <div>
+        <span class="text-muted">Cita:</span>
+        @Model.FechaHora.ToString("dd/MM/yyyy") a las @Model.FechaHora.ToString("HH:mm")
+        · @CitasIndexViewModel.TextoTipo(Model.TipoCita)
+    </div>
+    <div><span class="text-muted">Motivo:</span> @Model.Motivo</div>
+    @if (Model.HoraLlegada.HasValue)
+    {
+        <div><span class="text-muted">Llegada:</span> @Model.HoraLlegada.Value.ToString("HH:mm")</div>
+    }
+    @if (Model.HoraInicioAtencion.HasValue)
+    {
+        <div><span class="text-muted">Inicio de la atención:</span> @Model.HoraInicioAtencion.Value.ToString("HH:mm")</div>
+    }
+</div>

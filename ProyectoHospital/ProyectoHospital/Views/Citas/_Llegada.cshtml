@@ -1,0 +1,19 @@
+@model CitaEstadoViewModel
+
+<form asp-action="RegistrarLlegada" method="post" novalidate data-cita-form data-titulo="Registrar llegada · cita #@Model.CitaId">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="citaId" value="@Model.CitaId" />
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+    <partial name="_ResumenEstado" model="Model" />
+
+    <p class="small text-muted">
+        Se guardará la hora actual como hora de llegada y la cita pasará a <strong>En espera</strong>.
+    </p>
+
+    <div class="d-flex gap-2 justify-content-end">
+        <a class="btn btn-outline-primary" asp-action="Index" data-cerrar>Volver</a>
+        <button type="submit" name="confirmar" value="1" class="btn btn-primary">Registrar llegada</button>
+    </div>
+</form>

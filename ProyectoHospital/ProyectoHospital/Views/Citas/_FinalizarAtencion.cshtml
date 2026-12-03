@@ -1,0 +1,38 @@
+@model CitaEstadoViewModel
+
+<form asp-action="FinalizarAtencion" method="post" novalidate data-cita-form data-titulo="Finalizar atención · cita #@Model.CitaId">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="CitaId" />
+    <input type="hidden" asp-for="Paciente" />
+    <input type="hidden" asp-for="Medico" />
+    <input type="hidden" asp-for="FechaHora" asp-format="{0:yyyy-MM-ddTHH:mm}" />
+    <input type="hidden" asp-for="TipoCita" />
+    <input type="hidden" asp-for="Motivo" />
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+    <partial name="_ResumenEstado" model="Model" />
+
+    <div class="mb-3">
+        <label asp-for="Diagnostico" class="form-label"></label>
+        <textarea asp-for="Diagnostico" rows="3" maxlength="500" class="form-control"
+                  placeholder="Resultado de la atención"></textarea>
+        <span asp-validation-for="Diagnostico" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-4">
+        <label asp-for="Observaciones" class="form-label"></label>
+        <textarea asp-for="Observaciones" rows="2" maxlength="1000" class="form-control"
+                  placeholder="Opcional"></textarea>
+        <span asp-validation-for="Observaciones" class="text-danger small"></span>
+    </div>
+
+    <p class="small text-muted">
+        Se guardará la hora actual como fin de la atención y la cita pasará a <strong>Atendida</strong>.
+    </p>
+
+    <div class="d-flex gap-2 justify-content-end">
+        <a class="btn btn-outline-primary" asp-action="Index" data-cerrar>Volver</a>
+        <button type="submit" class="btn btn-success">Finalizar atención</button>
+    </div>
+</form>

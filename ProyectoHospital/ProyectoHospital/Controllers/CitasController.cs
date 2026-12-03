@@ -12,6 +12,7 @@ namespace ProyectoHospital.Controllers
         private const int CitasPorPagina = 20;
         private const int MaximoDiasAnticipacion = 365;
         private const string RolesGestion = "Administrador,Secretaria,Recepcion";
+        private const string RolesAtencion = "Administrador,Medico,Médico";
 
         private readonly CitaRepository _citas;
         private readonly ILogger<CitasController> _logger;
@@ -36,6 +37,7 @@ namespace ProyectoHospital.Controllers
             var modelo = new CitasIndexViewModel
             {
                 PuedeRegistrar = PuedeGestionar(),
+                PuedeAtender = PuedeAtender(),
                 Filtro = new FiltroCitas
                 {
                     Desde = desde,
@@ -300,6 +302,179 @@ namespace ProyectoHospital.Controllers
 
         [HttpGet]
         [Authorize(Roles = RolesGestion)]
+        public async Task<IActionResult> RegistrarLlegada(int id)
+        {
+            var cita = await _citas.ObtenerResumenAsync(id);
+
+            if (cita is null)
+                return Aviso("La cita solicitada no existe.");
+
+            if (cita.Estado != "Programada" || cita.FechaHora.Date != DateTime.Today)
+                return Aviso("Solo se puede registrar la llegada de citas programadas para hoy.");
+
+            return Accion("_Llegada", "Registrar llegada", CitaEstadoViewModel.Desde(cita));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = RolesGestion)]
+        public async Task<IActionResult> RegistrarLlegada(int citaId, string? confirmar)
+        {
+            if (!ObtenerUsuarioActual(out int usuarioId))
+                return Forbid();
+
+            return await EjecutarCambioAsync(citaId, usuarioId, "REGISTRAR_LLEGADA", "_Llegada", "Registrar llegada",
+                () => _citas.RegistrarLlegadaAsync(citaId, usuarioId),
+                $"Cita #{citaId}: llegada registrada. El paciente está en espera.");
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RolesAtencion)]
+        public async Task<IActionResult> IniciarAtencion(int id)
+        {
+            var cita = await _citas.ObtenerResumenAsync(id);
+
+            if (cita is null)
+                return Aviso("La cita solicitada no existe.");
+
+            if (cita.Estado != "EnEspera")
+                return Aviso("Solo se puede iniciar la atención de pacientes en espera.");
+
+            if (!await PuedeAtenderCitaAsync(cita))
+                return Aviso("Solo el médico asignado puede atender esta cita.");
+
+            return Accion("_IniciarAtencion", "Iniciar atención", CitaEstadoViewModel.Desde(cita));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = RolesAtencion)]
+        public async Task<IActionResult> IniciarAtencion(int citaId, string? confirmar)
+        {
+            if (!ObtenerUsuarioActual(out int usuarioId))
+                return Forbid();
+
+            int? medico = await MedicoRestringidoAsync();
+
+            if (medico == 0)
+                return Aviso("Su usuario no está vinculado a un médico activo.");
+
+            return await EjecutarCambioAsync(citaId, usuarioId, "INICIAR_ATENCION", "_IniciarAtencion", "Iniciar atención",
+                () => _citas.IniciarAtencionAsync(citaId, usuarioId, medico),
+                $"Cita #{citaId}: atención iniciada.");
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RolesAtencion)]
+        public async Task<IActionResult> FinalizarAtencion(int id)
+        {
+            var cita = await _citas.ObtenerResumenAsync(id);
+
+            if (cita is null)
+                return Aviso("La cita solicitada no existe.");
+
+            if (cita.Estado != "EnAtencion")
+                return Aviso("Solo se puede finalizar una cita que está en atención.");
+
+            if (!await PuedeAtenderCitaAsync(cita))
+                return Aviso("Solo el médico asignado puede atender esta cita.");
+
+            return Accion("_FinalizarAtencion", "Finalizar atención", CitaEstadoViewModel.Desde(cita));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = RolesAtencion)]
+        public async Task<IActionResult> FinalizarAtencion(CitaEstadoViewModel cita)
+        {
+            cita.Diagnostico = cita.Diagnostico?.Trim();
+            cita.Observaciones = string.IsNullOrWhiteSpace(cita.Observaciones) ? null : cita.Observaciones.Trim();
+
+            if (string.IsNullOrEmpty(cita.Diagnostico))
+                ModelState.AddModelError(nameof(cita.Diagnostico), "Indique el diagnóstico de la atención.");
+            else if (cita.Diagnostico.Length < 5)
+                ModelState.AddModelError(nameof(cita.Diagnostico), "El diagnóstico debe tener al menos 5 caracteres.");
+
+            if (!ModelState.IsValid)
+                return Accion("_FinalizarAtencion", "Finalizar atención", cita);
+
+            if (!ObtenerUsuarioActual(out int usuarioId))
+                return Forbid();
+
+            int? medico = await MedicoRestringidoAsync();
+
+            if (medico == 0)
+                return Aviso("Su usuario no está vinculado a un médico activo.");
+
+            return await EjecutarCambioAsync(cita.CitaId, usuarioId, "FINALIZAR_ATENCION", "_FinalizarAtencion", "Finalizar atención",
+                () => _citas.FinalizarAtencionAsync(cita.CitaId, cita.Diagnostico!, cita.Observaciones, usuarioId, medico),
+                $"Cita #{cita.CitaId}: atención finalizada.",
+                cita);
+        }
+
+        private async Task<IActionResult> EjecutarCambioAsync(
+            int citaId, int usuarioId, string operacion, string parcial, string titulo,
+            Func<Task> cambio, string exito, CitaEstadoViewModel? formulario = null)
+        {
+            try
+            {
+                await cambio();
+                TempData["Exito"] = exito;
+
+                if (EsAjax())
+                    return Json(new { ok = true });
+
+                return RedirectToAction(nameof(Index));
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                await RegistrarErrorAsync(usuarioId, operacion, ex);
+                ModelState.AddModelError(string.Empty,
+                    "No fue posible actualizar la cita. Intente de nuevo o contacte al administrador.");
+            }
+
+            var cita = await _citas.ObtenerResumenAsync(citaId);
+
+            if (cita is null)
+                return Aviso("La cita solicitada no existe.");
+
+            var modelo = CitaEstadoViewModel.Desde(cita);
+            modelo.Diagnostico = formulario?.Diagnostico;
+            modelo.Observaciones = formulario?.Observaciones;
+
+            return Accion(parcial, titulo, modelo);
+        }
+
+        private IActionResult Accion(string parcial, string titulo, CitaEstadoViewModel modelo)
+        {
+            if (EsAjax())
+                return PartialView(parcial, modelo);
+
+            ViewData["Title"] = titulo;
+            ViewData["Parcial"] = parcial;
+            return View("Accion", modelo);
+        }
+
+        private async Task<bool> PuedeAtenderCitaAsync(CitaResumen cita)
+        {
+            int? medico = await MedicoRestringidoAsync();
+            return medico is null || medico == cita.EmpleadoId;
+        }
+
+        private async Task<int?> MedicoRestringidoAsync()
+        {
+            if (User.IsInRole("Administrador"))
+                return null;
+
+            return await ObtenerMedicoActualAsync() ?? 0;
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RolesGestion)]
         public async Task<IActionResult> HorasDisponibles(int medicoId, DateTime? fecha, int? pacienteId, int? excluirCitaId)
         {
             if (medicoId <= 0 || !fecha.HasValue)
@@ -432,6 +607,9 @@ namespace ProyectoHospital.Controllers
                 _logger.LogError(exBitacora, "No fue posible registrar el error en BitacoraErrores.");
             }
         }
+
+        private bool PuedeAtender() =>
+            User.IsInRole("Administrador") || User.IsInRole("Medico") || User.IsInRole("Médico");
 
         private bool PuedeGestionar() =>
             User.IsInRole("Administrador") || User.IsInRole("Secretaria") || User.IsInRole("Recepcion");

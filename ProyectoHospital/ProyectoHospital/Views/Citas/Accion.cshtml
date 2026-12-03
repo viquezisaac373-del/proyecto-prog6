@@ -1,0 +1,15 @@
+@model CitaEstadoViewModel
+
+<div class="container mt-4 mb-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8 col-xl-7">
+            <h2>@ViewData["Title"]</h2>
+
+            <div class="card shadow-sm citas-card">
+                <div class="card-body p-4">
+                    <partial name="@(ViewData["Parcial"] as string)" model="Model" />
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
