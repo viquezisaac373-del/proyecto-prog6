@@ -1,0 +1,44 @@
+﻿@model EmergenciaRegistroPaginaViewModel
+
+@{
+    ViewData["Title"] = "Registrar emergencia";
+}
+
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between
+                align-items-center flex-wrap gap-3 mb-4">
+
+        <div>
+
+            <h2 class="mb-1">
+                Registrar nueva emergencia
+            </h2>
+
+            <p class="text-muted mb-0">
+                Complete la información solicitada.
+            </p>
+
+        </div>
+
+        <a asp-controller="Emergencias"
+           asp-action="Index"
+           class="btn btn-outline-primary">
+
+            Volver al listado
+
+        </a>
+
+    </div>
+
+    <div class="card shadow-sm">
+
+        <div class="card-body p-4">
+
+            <partial name="_Registrar" model="Model" />
+
+        </div>
+
+    </div>
+
+</div>

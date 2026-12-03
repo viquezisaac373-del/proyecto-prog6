@@ -1,0 +1,281 @@
+﻿@model EmergenciasIndexViewModel
+
+@{
+    ViewData["Title"] = "Emergencias";
+}
+
+<div class="container-fluid py-3">
+
+    <!-- Encabezado -->
+    <div class="d-flex justify-content-between
+                align-items-center flex-wrap gap-3 mb-4">
+
+        <div>
+            <h2 class="mb-1">Emergencias</h2>
+
+            <p class="text-muted mb-0">
+                Gestión de emergencias médicas.
+            </p>
+        </div>
+
+        <a asp-controller="Emergencias"
+           asp-action="Registrar"
+           class="btn btn-primary">
+
+            Registrar nueva emergencia
+
+        </a>
+
+    </div>
+
+    <!-- Mensajes -->
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success" role="alert">
+            @exito
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.Error))
+    {
+        <div class="alert alert-danger" role="alert">
+            @Model.Error
+        </div>
+    }
+
+    <!-- Filtros -->
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-body p-4">
+
+            <h5 class="mb-3">Consultar emergencias</h5>
+
+            <form asp-controller="Emergencias"
+                  asp-action="Index"
+                  method="get">
+
+                <div class="row g-3">
+
+                    <div class="col-12 col-md-6">
+
+                        <label for="paciente" class="form-label">
+                            Paciente
+                        </label>
+
+                        <input type="text"
+                               id="paciente"
+                               name="paciente"
+                               value="@Model.Paciente"
+                               maxlength="100"
+                               class="form-control"
+                               placeholder="Nombre o identificación" />
+
+                    </div>
+
+                    <div class="col-12 col-md-6">
+
+                        <label asp-for="MedicoId"
+                               class="form-label">
+                            Médico
+                        </label>
+
+                        <select asp-for="MedicoId"
+                                class="form-select">
+
+                            <option value="">
+                                Todos los médicos
+                            </option>
+
+                            @foreach (var medico in Model.Medicos)
+                            {
+                                <option value="@medico.Id">
+                                    @medico.Texto
+                                </option>
+                            }
+
+                        </select>
+
+                    </div>
+
+                    <div class="col-12 col-md-4">
+
+                        <label for="desde" class="form-label">
+                            Fecha desde
+                        </label>
+
+                        <input type="date"
+                               id="desde"
+                               name="desde"
+                               value="@(Model.Desde?.ToString("yyyy-MM-dd"))"
+                               class="form-control" />
+
+                    </div>
+
+                    <div class="col-12 col-md-4">
+
+                        <label for="hasta" class="form-label">
+                            Fecha hasta
+                        </label>
+
+                        <input type="date"
+                               id="hasta"
+                               name="hasta"
+                               value="@(Model.Hasta?.ToString("yyyy-MM-dd"))"
+                               class="form-control" />
+
+                    </div>
+
+                    <div class="col-12 col-md-4">
+
+                        <label asp-for="Estado"
+                               class="form-label">
+                            Estado
+                        </label>
+
+                        <select asp-for="Estado"
+                                class="form-select">
+
+                            <option value="">
+                                Todos los estados
+                            </option>
+
+                            @foreach (var estado in CitasIndexViewModel.Estados)
+                            {
+                                <option value="@estado">
+                                    @CitasIndexViewModel.TextoEstado(estado)
+                                </option>
+                            }
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                <div class="d-flex justify-content-end
+                            gap-2 mt-4">
+
+                    <a asp-controller="Emergencias"
+                       asp-action="Index"
+                       class="btn btn-outline-secondary">
+
+                        Limpiar
+
+                    </a>
+
+                    <button type="submit"
+                            class="btn btn-primary"
+                            disabled>
+
+                        Buscar
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+    <!-- Listado -->
+    <div class="card shadow-sm">
+
+        <div class="card-body p-4">
+
+            <div class="d-flex justify-content-between
+                        align-items-center mb-3">
+
+                <h5 class="mb-0">
+                    Emergencias registradas
+                </h5>
+
+                <span class="text-muted small">
+                    Total de registros: @Model.Total
+                </span>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table table-striped
+                              table-hover align-middle">
+
+                    <thead>
+
+                        <tr>
+                            <th>ID</th>
+                            <th>Paciente</th>
+                            <th>Médico</th>
+                            <th>Fecha</th>
+                            <th>Hora</th>
+                            <th>Motivo</th>
+                            <th>Estado</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        @if (Model.Emergencias.Count == 0)
+                        {
+                            <tr>
+
+                                <td colspan="7"
+                                    class="text-center text-muted py-4">
+
+                                    La consulta de emergencias
+                                    todavía no está habilitada.
+
+                                </td>
+
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var emergencia in Model.Emergencias)
+                            {
+                                <tr>
+
+                                    <td>@emergencia.CitaId</td>
+
+                                    <td>@emergencia.Paciente</td>
+
+                                    <td>@emergencia.Medico</td>
+
+                                    <td>
+                                        @emergencia.FechaHora.ToString("dd/MM/yyyy")
+                                    </td>
+
+                                    <td>
+                                        @emergencia.FechaHora.ToString("HH:mm")
+                                    </td>
+
+                                    <td>@emergencia.Motivo</td>
+
+                                    <td>
+
+                                        <span class="badge @CitasIndexViewModel.ClaseEstado(emergencia.Estado)">
+
+                                            @CitasIndexViewModel.TextoEstado(emergencia.Estado)
+
+                                        </span>
+
+                                    </td>
+
+                                </tr>
+                            }
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>

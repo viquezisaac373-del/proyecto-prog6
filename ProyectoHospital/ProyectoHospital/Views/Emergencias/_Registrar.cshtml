@@ -1,0 +1,295 @@
+﻿@model EmergenciaRegistroPaginaViewModel
+
+<form asp-controller="Emergencias"
+      asp-action="Registrar"
+      method="post"
+      novalidate>
+
+    @Html.AntiForgeryToken()
+
+    <div asp-validation-summary="ModelOnly"
+         class="alert alert-danger small"
+         role="alert">
+    </div>
+
+    <!-- Informacion del paciente -->
+
+    <h5 class="mb-3">Información del paciente</h5>
+
+    <div class="row g-3">
+
+        <div class="col-12">
+
+            <label asp-for="Emergencia.PacienteId"
+                   class="form-label">
+            </label>
+
+            <select asp-for="Emergencia.PacienteId"
+                    class="form-select">
+
+                <option value="0">
+                    Seleccione un paciente
+                </option>
+
+                @foreach (var paciente in Model.Pacientes)
+                {
+                    <option value="@paciente.Id">
+                        @paciente.Texto
+                    </option>
+                }
+
+            </select>
+
+            <span asp-validation-for="Emergencia.PacienteId"
+                  class="text-danger small">
+            </span>
+
+        </div>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- Informacion de la emergencia -->
+
+    <h5 class="mb-3">Información de la emergencia</h5>
+
+    <div class="row g-3">
+
+        <div class="col-md-6">
+
+            <label asp-for="Emergencia.EmpleadoId"
+                   class="form-label">
+            </label>
+
+            <select asp-for="Emergencia.EmpleadoId"
+                    class="form-select">
+
+                <option value="0">
+                    Seleccione un médico
+                </option>
+
+                @foreach (var medico in Model.Medicos)
+                {
+                    <option value="@medico.Id">
+                        @medico.Texto
+                    </option>
+                }
+
+            </select>
+
+            <span asp-validation-for="Emergencia.EmpleadoId"
+                  class="text-danger small">
+            </span>
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label for="tipoEmergencia"
+                   class="form-label">
+                Tipo de cita
+            </label>
+
+            <input id="tipoEmergencia"
+                   type="text"
+                   value="Emergencia"
+                   class="form-control"
+                   readonly />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label asp-for="Emergencia.Fecha"
+                   class="form-label">
+            </label>
+
+            <input asp-for="Emergencia.Fecha"
+                   type="date"
+                   asp-format="{0:yyyy-MM-dd}"
+                   min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                   max="@DateTime.Today.AddDays(365).ToString("yyyy-MM-dd")"
+                   class="form-control" />
+
+            <span asp-validation-for="Emergencia.Fecha"
+                  class="text-danger small">
+            </span>
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label asp-for="Emergencia.Hora"
+                   class="form-label">
+            </label>
+
+            <select asp-for="Emergencia.Hora"
+                    class="form-select"
+                    disabled>
+
+                <option value="">
+                    Seleccione una hora
+                </option>
+
+            </select>
+
+            <span asp-validation-for="Emergencia.Hora"
+                  class="text-danger small">
+            </span>
+
+        </div>
+
+        <div class="col-12">
+
+            <label asp-for="Emergencia.Motivo"
+                   class="form-label">
+            </label>
+
+            <textarea asp-for="Emergencia.Motivo"
+                      class="form-control"
+                      rows="3"
+                      minlength="5"
+                      maxlength="300"
+                      placeholder="Indique el motivo de la emergencia">
+            </textarea>
+
+            <span asp-validation-for="Emergencia.Motivo"
+                  class="text-danger small">
+            </span>
+
+        </div>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- Citas afectadas -->
+
+    <h5 class="mb-3">Citas afectadas</h5>
+
+    @if (Model.CitasAfectadas.Count == 0)
+    {
+        <p class="text-muted small">
+
+            La consulta de conflictos todavía
+            no está habilitada.
+
+        </p>
+    }
+    else
+    {
+        <div class="table-responsive">
+
+            <table class="table table-striped
+                          table-hover align-middle">
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Paciente</th>
+                        <th>Tipo de cita</th>
+                        <th>Horario anterior</th>
+                        <th>Nuevo horario</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @foreach (var cita in Model.CitasAfectadas)
+                    {
+                        <tr>
+
+                            <td>@cita.CitaId</td>
+
+                            <td>@cita.Paciente</td>
+
+                            <td>
+                                @CitasIndexViewModel.TextoTipo(cita.TipoCita)
+                            </td>
+
+                            <td>
+                                @cita.FechaHoraAnterior.ToString("dd/MM/yyyy HH:mm")
+                            </td>
+
+                            <td>
+                                @(cita.FechaHoraNueva?.ToString("dd/MM/yyyy HH:mm") ?? "Pendiente")
+                            </td>
+
+                            <td>
+
+                                @if (cita.PuedeReagendar)
+                                {
+                                    <span class="badge bg-success">
+                                        Puede reagendarse
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">
+                                        No disponible
+                                    </span>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(cita.Mensaje))
+                                {
+                                    <div class="small text-muted">
+                                        @cita.Mensaje
+                                    </div>
+                                }
+
+                            </td>
+
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+    }
+
+    <p class="text-muted small mt-3">
+
+        Los reagendamientos y las notificaciones
+        se registrarán automáticamente al confirmar
+        la emergencia, cuando esta función esté habilitada.
+
+    </p>
+
+    <hr class="my-4" />
+
+    <!-- Botones -->
+
+    <div class="d-flex flex-wrap gap-2
+                justify-content-end">
+
+        <a asp-controller="Emergencias"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+
+            Cancelar
+
+        </a>
+
+        <button type="button"
+                class="btn btn-outline-primary"
+                disabled>
+
+            Consultar conflictos
+
+        </button>
+
+        <button type="submit"
+                class="btn btn-primary"
+                disabled>
+
+            Registrar emergencia
+
+        </button>
+
+    </div>
+
+</form>
