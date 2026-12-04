@@ -105,6 +105,28 @@
     </div>
 </div>
 <style>
+
+/* El formulario es el contenedor flex intermedio del modal scrollable.
+   Sin este ajuste el contenido puede desbordar la pantalla y ocultar los botones. */
+#nuevaCompraModal #formCompraCliente {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+#nuevaCompraModal #formCompraCliente > .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#nuevaCompraModal #formCompraCliente > .modal-header,
+#nuevaCompraModal #formCompraCliente > .modal-footer {
+  flex: 0 0 auto;
+}
+
 @@media print {
   body.imprimir-compra > header,
   body.imprimir-compra > footer,
