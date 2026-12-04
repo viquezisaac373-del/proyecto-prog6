@@ -66,7 +66,7 @@ namespace ProyectoHospital.Models.ViewModels
             || !string.IsNullOrWhiteSpace(Filtro.Usuario)
             || !string.IsNullOrWhiteSpace(Filtro.Accion);
 
-        public string EtiquetaUsuario => Tipo == TipoBitacora.Notificaciones ? "Paciente" : "Usuario";
+        public string EtiquetaUsuario => Tipo == TipoBitacora.Notificaciones ? "Paciente o destinatario" : "Usuario";
 
         public string EtiquetaAccion => Tipo switch
         {

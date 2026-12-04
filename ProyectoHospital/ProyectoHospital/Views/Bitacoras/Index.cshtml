@@ -145,8 +145,10 @@
                                         <th scope="col" aria-sort="@(Model.EsColumnaOrdenada("fecha") ? (Model.Filtro.Descendente ? "descending" : "ascending") : "none")"><a class="bitacora-orden" asp-action="Index" asp-all-route-data='@Model.RutaOrden("fecha")'>Fecha y hora <span class="bitacora-flecha">@Model.Flecha("fecha")</span></a></th>
                                         <th scope="col" aria-sort="@(Model.EsColumnaOrdenada("paciente") ? (Model.Filtro.Descendente ? "descending" : "ascending") : "none")"><a class="bitacora-orden" asp-action="Index" asp-all-route-data='@Model.RutaOrden("paciente")'>Paciente <span class="bitacora-flecha">@Model.Flecha("paciente")</span></a></th>
                                         <th scope="col" aria-sort="@(Model.EsColumnaOrdenada("cita") ? (Model.Filtro.Descendente ? "descending" : "ascending") : "none")"><a class="bitacora-orden" asp-action="Index" asp-all-route-data='@Model.RutaOrden("cita")'>Cita <span class="bitacora-flecha">@Model.Flecha("cita")</span></a></th>
+                                        <th scope="col" aria-sort="@(Model.EsColumnaOrdenada("usuario") ? (Model.Filtro.Descendente ? "descending" : "ascending") : "none")"><a class="bitacora-orden" asp-action="Index" asp-all-route-data='@Model.RutaOrden("usuario")'>Destinatario <span class="bitacora-flecha">@Model.Flecha("usuario")</span></a></th>
                                         <th scope="col" aria-sort="@(Model.EsColumnaOrdenada("descripcion") ? (Model.Filtro.Descendente ? "descending" : "ascending") : "none")"><a class="bitacora-orden" asp-action="Index" asp-all-route-data='@Model.RutaOrden("descripcion")'>Mensaje <span class="bitacora-flecha">@Model.Flecha("descripcion")</span></a></th>
                                         <th scope="col" aria-sort="@(Model.EsColumnaOrdenada("resultado") ? (Model.Filtro.Descendente ? "descending" : "ascending") : "none")"><a class="bitacora-orden" asp-action="Index" asp-all-route-data='@Model.RutaOrden("resultado")'>Estado / canal <span class="bitacora-flecha">@Model.Flecha("resultado")</span></a></th>
+                                        <th scope="col" aria-sort="@(Model.EsColumnaOrdenada("vista") ? (Model.Filtro.Descendente ? "descending" : "ascending") : "none")"><a class="bitacora-orden" asp-action="Index" asp-all-route-data='@Model.RutaOrden("vista")'>Vista <span class="bitacora-flecha">@Model.Flecha("vista")</span></a></th>
                                     </tr>
                                     break;
                             }
@@ -213,8 +215,23 @@
                                             <td class="text-nowrap">@fecha</td>
                                             <td>@(r.PacienteId is null ? "Sin paciente" : $"{r.Paciente} (Id {r.PacienteId})")</td>
                                             <td>@(r.CitaId?.ToString() ?? "Sin cita")</td>
+                                            <td>@(r.Usuario ?? "Sin destinatario")</td>
                                             <td>@r.Descripcion</td>
                                             <td><span class="badge @resultado">@r.Resultado</span></td>
+                                            <td class="text-nowrap">
+                                                @if (r.UsuarioId is null)
+                                                {
+                                                    <span class="text-muted">—</span>
+                                                }
+                                                else if (r.FechaLectura is null)
+                                                {
+                                                    <span class="badge bg-primary">Nueva</span>
+                                                }
+                                                else
+                                                {
+                                                    @r.FechaLectura.Value.ToString("dd/MM/yyyy HH:mm")
+                                                }
+                                            </td>
                                         </tr>
                                         break;
                                 }

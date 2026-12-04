@@ -1,0 +1,35 @@
+@model CitaCancelacionViewModel
+
+<form asp-action="Cancelar" method="post" novalidate data-cita-form data-titulo="Cancelar cita #@Model.CitaId">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="CitaId" />
+    <input type="hidden" asp-for="Paciente" />
+    <input type="hidden" asp-for="Medico" />
+    <input type="hidden" asp-for="FechaHora" asp-format="{0:yyyy-MM-ddTHH:mm}" />
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+    <div class="citas-resumen mb-3">
+        <div><span class="text-muted">Paciente:</span> @Model.Paciente</div>
+        <div><span class="text-muted">Médico:</span> @Model.Medico</div>
+        <div>
+            <span class="text-muted">Fecha:</span>
+            @Model.FechaHora.ToString("dd/MM/yyyy") a las @Model.FechaHora.ToString("HH:mm")
+        </div>
+    </div>
+
+    <p class="small text-muted">
+        La cita no se elimina: queda registrada como cancelada y el horario se libera.
+    </p>
+
+    <div class="mb-4">
+        <label asp-for="MotivoCancelacion" class="form-label"></label>
+        <textarea asp-for="MotivoCancelacion" rows="3" maxlength="250" class="form-control"></textarea>
+        <span asp-validation-for="MotivoCancelacion" class="text-danger small"></span>
+    </div>
+
+    <div class="d-flex gap-2 justify-content-end">
+        <a class="btn btn-outline-primary" asp-action="Index" data-cerrar>Volver</a>
+        <button type="submit" class="btn btn-danger">Cancelar cita</button>
+    </div>
+</form>

@@ -1,8 +1,18 @@
 @{
     ViewData["Title"] = "Panel de módulos";
+
     bool esAdmin = User.IsInRole("Administrador");
     bool esMedico = User.IsInRole("Medico") || User.IsInRole("Médico");
+    bool esSecretaria = User.IsInRole("Secretaria");
+    bool esRecepcion = User.IsInRole("Recepcion");
+    bool esCliente = User.IsInRole("Cliente");
+
+    bool accesoCitas = esAdmin || esMedico || esSecretaria || esRecepcion;
+    bool accesoClinico = esAdmin || esMedico || esSecretaria;
+    bool accesoNotificaciones = !esAdmin &&
+        (esMedico || esSecretaria || esRecepcion || esCliente);
 }
+
 <div class="container my-4 mb-5">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
         <div>
@@ -11,11 +21,29 @@
                 Seleccione uno de los módulos disponibles para su perfil.
             </p>
         </div>
+
         <a asp-controller="Home" asp-action="Index"
            class="btn btn-outline-secondary">Volver al inicio</a>
     </div>
 
     <div class="row g-3">
+
+        @if (accesoCitas)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Citas médicas</h2>
+                    <p>
+                        @(esMedico && !esAdmin
+                            ? "Consultar las citas de su agenda por fecha, paciente y estado."
+                            : "Registrar, consultar, reprogramar y cancelar citas según la disponibilidad de los médicos.")
+                    </p>
+                    <a asp-controller="Citas" asp-action="Index"
+                       class="btn btn-primary mt-auto">Ver citas</a>
+                </div>
+            </div>
+        }
+
         @if (esAdmin)
         {
             <div class="col-md-4">
@@ -26,65 +54,95 @@
                        class="btn btn-primary mt-auto">Gestionar pacientes</a>
                 </div>
             </div>
+
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Visitantes</h2>
+                    <p>Registrar entradas y salidas, consultar visitantes y controlar las visitas hospitalarias.</p>
+                    <a asp-controller="Visitantes" asp-action="Index"
+                       class="btn btn-primary mt-auto">Gestionar visitantes</a>
+                </div>
+            </div>
         }
 
-        <div class="col-md-4">
-            <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
-                <h2 class="h5">Recién nacidos</h2>
-                <p>Registrar y consultar nacimientos, con seguimiento de identificación y tipificación.</p>
-                <a asp-controller="RecienNacidos" asp-action="Index"
-                   class="btn btn-primary mt-auto">Ver recién nacidos</a>
+        @if (accesoClinico)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Recién nacidos</h2>
+                    <p>Registrar y consultar nacimientos, con seguimiento de identificación y tipificación.</p>
+                    <a asp-controller="RecienNacidos" asp-action="Index"
+                       class="btn btn-primary mt-auto">Ver recién nacidos</a>
+                </div>
             </div>
-        </div>
 
-        <div class="col-md-4">
-            <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
-                <h2 class="h5">Horarios médicos</h2>
-                <p>Consultar disponibilidad semanal, médicos, especialidades y capacidad teórica.</p>
-                <a asp-controller="DisponibilidadMedica" asp-action="Index"
-                   class="btn btn-primary mt-auto">Ver horarios</a>
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Horarios médicos</h2>
+                    <p>Consultar disponibilidad semanal, médicos, especialidades y capacidad teórica.</p>
+                    <a asp-controller="DisponibilidadMedica" asp-action="Index"
+                       class="btn btn-primary mt-auto">Ver horarios</a>
+                </div>
             </div>
-        </div>
+
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Consulta WCF de horarios</h2>
+                    <p>Demostración de consulta de horarios semanales mediante SOAP y CoreWCF.</p>
+                    <a asp-controller="HorariosWcf" asp-action="Index"
+                       class="btn btn-outline-primary mt-auto">Consultar servicio WCF</a>
+                </div>
+            </div>
+        }
+
+
+        @if (accesoClinico)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Medicamentos</h2>
+                    <p>Consultar y gestionar el catálogo de medicamentos, sus indicaciones y restricciones.</p>
+                    <a asp-controller="Medicamentos" asp-action="Index"
+                       class="btn btn-primary mt-auto">Consultar medicamentos</a>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Enfermedades</h2>
+                    <p>Consultar enfermedades, tratamientos e indicaciones asociadas.</p>
+                    <a asp-controller="Enfermedades" asp-action="Index"
+                       class="btn btn-primary mt-auto">Ver enfermedades</a>
+                </div>
+            </div>
+        }
+
+        @if (esAdmin || esMedico)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Medicaciones</h2>
+                    <p>Gestionar las asociaciones entre enfermedades y medicamentos.</p>
+                    <a asp-controller="Medicacion" asp-action="Index"
+                       class="btn btn-primary mt-auto">Ver medicaciones</a>
+                </div>
+            </div>
+        }
 
         @if (esMedico)
         {
             <div class="col-md-4">
                 <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
                     <h2 class="h5">Recomendaciones de reposo</h2>
-                    <p>Registrar recomendaciones internas y consultar comprobantes propios.
-                       No son incapacidades oficiales de la CCSS ni del INS.</p>
+                    <p>
+                        Registrar recomendaciones internas y consultar comprobantes propios.
+                        No son incapacidades oficiales de la CCSS ni del INS.
+                    </p>
                     <a asp-controller="RecomendacionesReposo" asp-action="Index"
                        class="btn btn-primary mt-auto">Ver recomendaciones</a>
                 </div>
             </div>
         }
-
-        <div class="col-md-4">
-            <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
-                <h2 class="h5">Medicamentos</h2>
-                <p>Consultar y gestionar el catálogo de medicamentos y sus características.</p>
-                <a asp-controller="Medicamentos" asp-action="Index"
-                   class="btn btn-primary mt-auto">Consultar medicamentos</a>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
-                <h2 class="h5">Enfermedades</h2>
-                <p>Consultar y gestionar el catálogo de enfermedades, sus síntomas, descripciones, tratamientos, prevención y especialidades médicas.</p>
-                <a asp-controller="Enfermedades" asp-action="Index"
-                   class="btn btn-primary mt-auto">Ver enfermedades</a>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
-                <h2 class="h5">Medicaciones</h2>
-                <p>Administrar el catálogo de medicamentos, controlar el inventario y consultar su asociación con las diferentes enfermedades.</p>
-                <a asp-controller="Medicacion" asp-action="Index"
-                   class="btn btn-primary mt-auto">Ver  Medicaciones</a>
-            </div>
-        </div>
 
         @if (esAdmin)
         {
@@ -115,9 +173,42 @@
                 </div>
             </div>
         }
+
+        @if (accesoNotificaciones)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">
+                        Notificaciones
+                        @await Component.InvokeAsync("ContadorNotificaciones")
+                    </h2>
+                    <p>Consultar las notificaciones recibidas en el sistema hospitalario.</p>
+                    <a asp-controller="Notificaciones" asp-action="Index"
+                       class="btn btn-primary mt-auto">Ver notificaciones</a>
+                </div>
+            </div>
+        }
+
+        @if (esCliente)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Mi cuenta</h2>
+                    <p>Consultar la información de su cuenta personal.</p>
+                    <a asp-controller="CuentaCliente" asp-action="MiCuenta"
+                       class="btn btn-primary mt-auto">Ver mi cuenta</a>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Catálogo</h2>
+                    <p>Consultar el catálogo disponible en el sistema.</p>
+                    <a asp-controller="CuentaCliente" asp-action="Catalogo"
+                       class="btn btn-primary mt-auto">Ver catálogo</a>
+                </div>
+            </div>
+        }
+
     </div>
-    <p class="text-muted small mt-4">
-        Las secciones de citas y medicamentos no se ofrecen todavía porque sus
-        mantenimientos permanecen pendientes de integración.
-    </p>
 </div>

@@ -2,7 +2,7 @@
  DEPRECADO - HU08 (seguridad de cuentas)
 
  Este archivo ya no genera usuarios con contraseñas compartidas.
- NO ejecutar el antiguo script que insertaba admin / Admin123!.
+ NO ejecutar el antiguo script que creaba el usuario administrador con una contraseña predeterminada.
 
  1) Cree Hospital_DB4 a partir del esquema del proyecto (si aún no existe).
  2) Ejecute ProyectoHospital/database/migrations/20261107_HU08_PasswordHasher.sql.

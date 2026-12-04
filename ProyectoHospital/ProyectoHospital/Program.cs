@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using ProyectoHospital.Models.Entities;
-using ProyectoHospital.Repositories;
-using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,17 +37,28 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.BitacoraRepository>();
 
-builder.Services.AddScoped<
-    ProyectoHospital.Repositories.EnfermedadesRepository>();
+// HU28 y HU29: medicamentos, enfermedades y asociación terapéutica.
+builder.Services.AddScoped<ProyectoHospital.Repositories.EnfermedadesRepository>();
+builder.Services.AddScoped<ProyectoHospital.Repositories.MedicamentosRepository>();
+builder.Services.AddScoped<ProyectoHospital.Repositories.MedicacionRepository>();
 
 builder.Services.AddScoped<
-    ProyectoHospital.Repositories.MedicamentosRepository>();
+    ProyectoHospital.Repositories.CitaRepository>();
 
 builder.Services.AddScoped<
-    ProyectoHospital.Repositories.MedicacionRepository>();
+    ProyectoHospital.Repositories.NotificacionRepository>();
+
+// HU25: cliente SOAP de consultas semanales de horarios médicos.
+builder.Services.AddScoped<ProyectoHospital.Services.HorariosMedicosWcfClient>();
+
+
 // Alta, consulta y gestión de nacimientos.
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.RecienNacidoRepository>();
+
+// Control de entradas, salidas y consultas de visitantes.
+builder.Services.AddScoped<
+    ProyectoHospital.Services.VisitantesService>();
 
 // PasswordHasher de ASP.NET Core Identity (PBKDF2, versión Identity V3).
 // Se mantiene el mismo formato verificable al actualizar su costo.

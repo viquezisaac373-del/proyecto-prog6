@@ -46,13 +46,13 @@
                     <span asp-validation-for="Apellidos" class="text-danger"></span>
                 </div>
                 <div class="col-md-6">
-                    <label asp-for="Genero" class="form-label">Sexo registrado al nacer</label>
+                    <label asp-for="Genero" class="form-label">Género</label>
                     <input type="text" class="form-control" readonly
                            value="@(Model.Genero == "Indeterminado"
-                               ? "Indeterminado (pendiente de valoración clínica)"
-                               : Model.Genero == "Otro"
-                                   ? "Otro (dato histórico; requiere revisión)"
-                                   : Model.Genero)" />
+                                   ? "Indeterminado (pendiente de valoración clínica)"
+                                   : Model.Genero == "Otro"
+                                       ? "Otro (dato histórico; requiere revisión)"
+                                       : Model.Genero)" />
                     <input asp-for="Genero" type="hidden" />
                     <span asp-validation-for="Genero" class="text-danger"></span>
                 </div>
@@ -65,10 +65,13 @@
                 </div>
                 <div class="col-md-6">
                     <label asp-for="TipoParto" class="form-label">Tipo de parto</label>
-                    <select asp-for="TipoParto" class="form-select">
-                        <option value="Vaginal">Vaginal</option>
-                        <option value="Cesarea">Cesárea</option>
-                    </select>
+                    <input type="text" class="form-control" readonly
+                           value="@(Model.TipoParto == "Eutocico"
+                                   ? "Eutócico"
+                                   : Model.TipoParto == "Cesarea"
+                                       ? "Cesárea"
+                                       : Model.TipoParto)" />
+                    <input asp-for="TipoParto" type="hidden" />
                     <span asp-validation-for="TipoParto" class="text-danger"></span>
                 </div>
             </div>
