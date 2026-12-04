@@ -44,6 +44,23 @@ namespace ProyectoHospital.Controllers
                 await ConstruirRegistroAsync(emergencia));
         }
 
+        // Cargar formulario de registro en panel modal
+        [HttpGet]
+        [ResponseCache(NoStore = true,
+            Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> RegistrarPanel()
+        {
+            var emergencia = new EmergenciaRegistroViewModel
+            {
+                Fecha = DateTime.Today
+            };
+
+            var modelo =
+                await ConstruirRegistroAsync(emergencia);
+
+            return PartialView("_Registrar", modelo);
+        }
+
         // Procesar formulario de registro
         [HttpPost]
         [ValidateAntiForgeryToken]

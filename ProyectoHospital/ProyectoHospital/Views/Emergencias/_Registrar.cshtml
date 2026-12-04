@@ -12,11 +12,54 @@
          role="alert">
     </div>
 
-    <!-- Informacion del paciente -->
+    <!-- =========================================
+         1. INFORMACIÓN DEL PACIENTE
+         ========================================= -->
 
     <h5 class="mb-3">Información del paciente</h5>
 
     <div class="row g-3">
+
+        <!-- Buscador de pacientes -->
+
+        <div class="col-12">
+
+            <label for="buscarPaciente"
+                   class="form-label">
+
+                Buscar paciente
+
+            </label>
+
+            <div class="input-group">
+
+                <input id="buscarPaciente"
+                       type="search"
+                       class="form-control"
+                       maxlength="200"
+                       autocomplete="off"
+                       aria-controls="Emergencia_PacienteId"
+                       aria-describedby="mensajeBusquedaPaciente"
+                       placeholder="Ingrese identificación, nombre o apellidos" />
+
+                <button id="btnLimpiarPaciente"
+                        type="button"
+                        class="btn btn-outline-secondary">
+
+                    Limpiar
+
+                </button>
+
+            </div>
+
+            <div id="mensajeBusquedaPaciente"
+                 class="form-text"
+                 aria-live="polite">
+            </div>
+
+        </div>
+
+        <!-- Selección del paciente -->
 
         <div class="col-12">
 
@@ -50,11 +93,15 @@
 
     <hr class="my-4" />
 
-    <!-- Informacion de la emergencia -->
+    <!-- =========================================
+         2. INFORMACIÓN DE LA EMERGENCIA
+         ========================================= -->
 
     <h5 class="mb-3">Información de la emergencia</h5>
 
     <div class="row g-3">
+
+        <!-- Médico -->
 
         <div class="col-md-6">
 
@@ -84,11 +131,15 @@
 
         </div>
 
+        <!-- Tipo de cita -->
+
         <div class="col-md-6">
 
             <label for="tipoEmergencia"
                    class="form-label">
+
                 Tipo de cita
+
             </label>
 
             <input id="tipoEmergencia"
@@ -98,6 +149,8 @@
                    readonly />
 
         </div>
+
+        <!-- Fecha -->
 
         <div class="col-md-6">
 
@@ -117,6 +170,8 @@
             </span>
 
         </div>
+
+        <!-- Hora -->
 
         <div class="col-md-6">
 
@@ -139,6 +194,8 @@
             </span>
 
         </div>
+
+        <!-- Motivo -->
 
         <div class="col-12">
 
@@ -164,7 +221,9 @@
 
     <hr class="my-4" />
 
-    <!-- Citas afectadas -->
+    <!-- =========================================
+         3. CITAS AFECTADAS
+         ========================================= -->
 
     <h5 class="mb-3">Citas afectadas</h5>
 
@@ -222,20 +281,26 @@
                                 @if (cita.PuedeReagendar)
                                 {
                                     <span class="badge bg-success">
+
                                         Puede reagendarse
+
                                     </span>
                                 }
                                 else
                                 {
                                     <span class="badge bg-danger">
+
                                         No disponible
+
                                     </span>
                                 }
 
                                 @if (!string.IsNullOrWhiteSpace(cita.Mensaje))
                                 {
                                     <div class="small text-muted">
+
                                         @cita.Mensaje
+
                                     </div>
                                 }
 
@@ -261,18 +326,12 @@
 
     <hr class="my-4" />
 
-    <!-- Botones -->
+    <!-- =========================================
+         4. BOTONES DEL FORMULARIO
+         ========================================= -->
 
     <div class="d-flex flex-wrap gap-2
                 justify-content-end">
-
-        <a asp-controller="Emergencias"
-           asp-action="Index"
-           class="btn btn-outline-secondary">
-
-            Cancelar
-
-        </a>
 
         <button type="button"
                 class="btn btn-outline-primary"

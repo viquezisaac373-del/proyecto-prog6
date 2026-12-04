@@ -7,6 +7,7 @@
 <div class="container-fluid py-3">
 
     <!-- Encabezado -->
+
     <div class="d-flex justify-content-between
                 align-items-center flex-wrap gap-3 mb-4">
 
@@ -20,6 +21,7 @@
 
         <a asp-controller="Emergencias"
            asp-action="Registrar"
+           id="btnNuevaEmergencia"
            class="btn btn-primary">
 
             Registrar nueva emergencia
@@ -29,6 +31,7 @@
     </div>
 
     <!-- Mensajes -->
+
     @if (TempData["Exito"] is string exito)
     {
         <div class="alert alert-success" role="alert">
@@ -44,6 +47,7 @@
     }
 
     <!-- Filtros -->
+
     <div class="card shadow-sm mb-4">
 
         <div class="card-body p-4">
@@ -58,7 +62,8 @@
 
                     <div class="col-12 col-md-6">
 
-                        <label for="paciente" class="form-label">
+                        <label for="paciente"
+                               class="form-label">
                             Paciente
                         </label>
 
@@ -99,7 +104,8 @@
 
                     <div class="col-12 col-md-4">
 
-                        <label for="desde" class="form-label">
+                        <label for="desde"
+                               class="form-label">
                             Fecha desde
                         </label>
 
@@ -113,7 +119,8 @@
 
                     <div class="col-12 col-md-4">
 
-                        <label for="hasta" class="form-label">
+                        <label for="hasta"
+                               class="form-label">
                             Fecha hasta
                         </label>
 
@@ -180,6 +187,7 @@
     </div>
 
     <!-- Listado -->
+
     <div class="card shadow-sm">
 
         <div class="card-body p-4">
@@ -279,3 +287,378 @@
     </div>
 
 </div>
+
+<!-- Panel modal de registro -->
+
+<div class="modal fade"
+     id="modalRegistroEmergencia"
+     data-bs-backdrop="static"
+     data-bs-keyboard="false"
+     tabindex="-1"
+     aria-labelledby="tituloModalEmergencia"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-xl
+                modal-dialog-centered
+                modal-dialog-scrollable">
+
+        <div class="modal-content shadow">
+
+            <div class="modal-header">
+
+                <h5 class="modal-title"
+                    id="tituloModalEmergencia">
+
+                    Registrar nueva emergencia
+
+                </h5>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cerrar">
+                </button>
+
+            </div>
+
+            <div class="modal-body p-4"
+                 id="contenidoRegistroEmergencia">
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+@section Scripts {
+
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+
+                // =============================================
+        // BUSCADOR DE PACIENTES
+        // =============================================
+
+        function inicializarBuscadorPacientes(contenedor) {
+
+            const buscador =
+                contenedor.querySelector("#buscarPaciente");
+
+            const selector =
+                contenedor.querySelector("#Emergencia_PacienteId");
+
+            const botonLimpiar =
+                contenedor.querySelector("#btnLimpiarPaciente");
+
+            const mensaje =
+                contenedor.querySelector("#mensajeBusquedaPaciente");
+
+            if (!buscador || !selector ||
+                !botonLimpiar || !mensaje) {
+
+                return;
+            }
+
+            // Conservar las opciones originales.
+
+            const opcionesOriginales =
+                Array.from(selector.options)
+                    .filter(opcion => opcion.value !== "0")
+                    .map(opcion => ({
+                        valor: opcion.value,
+                        texto: opcion.textContent.trim()
+                    }));
+
+            // Ignorar mayúsculas, minúsculas y tildes.
+
+            function normalizar(texto) {
+
+                return texto
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .toLowerCase()
+                    .trim();
+
+            }
+
+            // Mostrar cantidad de pacientes encontrados.
+
+            function mostrarResultados(cantidad) {
+
+                mensaje.textContent =
+                    cantidad === 0
+                        ? "No se encontraron pacientes."
+                        : cantidad === 1
+                            ? "1 paciente encontrado."
+                            : cantidad + " pacientes encontrados.";
+
+                mensaje.classList.toggle(
+                    "text-danger", cantidad === 0
+                );
+
+            }
+
+            // Filtrar por identificación, nombre o apellidos.
+
+            function filtrarPacientes() {
+
+                const busqueda =
+                    normalizar(buscador.value);
+
+                const palabras =
+                    busqueda.split(/\s+/).filter(Boolean);
+
+                const resultados =
+                    opcionesOriginales.filter(opcion => {
+
+                        const texto =
+                            normalizar(opcion.texto);
+
+                        return palabras.every(
+                            palabra => texto.includes(palabra)
+                        );
+
+                    });
+
+                // Limpiar la selección anterior.
+
+                selector.replaceChildren();
+
+                selector.add(
+                    new Option("Seleccione un paciente", "0")
+                );
+
+                resultados.forEach(opcion => {
+
+                    selector.add(
+                        new Option(opcion.texto, opcion.valor)
+                    );
+
+                });
+
+                selector.value = "0";
+
+                selector.dispatchEvent(
+                    new Event("change", { bubbles: true })
+                );
+
+                mostrarResultados(resultados.length);
+
+            }
+
+            // Buscar automáticamente mientras se escribe.
+
+            buscador.addEventListener(
+                "input", filtrarPacientes
+            );
+
+            // Evitar enviar el formulario al presionar Enter.
+
+            buscador.addEventListener("keydown", evento => {
+
+                if (evento.key === "Enter") {
+
+                    evento.preventDefault();
+
+                }
+
+            });
+
+            // Restaurar todos los pacientes.
+
+            botonLimpiar.addEventListener("click", () => {
+
+                buscador.value = "";
+
+                filtrarPacientes();
+
+                buscador.focus();
+
+            });
+
+            // Mostrar cantidad inicial de pacientes.
+
+            mostrarResultados(opcionesOriginales.length);
+
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+
+            // =============================================
+            // 1. ELEMENTOS DEL PANEL
+            // =============================================
+
+            const boton =
+                document.getElementById("btnNuevaEmergencia");
+
+            const elementoModal =
+                document.getElementById("modalRegistroEmergencia");
+
+            const contenido =
+                document.getElementById("contenidoRegistroEmergencia");
+
+            if (!window.bootstrap || !window.bootstrap.Modal) {
+                return;
+            }
+
+            let solicitudActual = null;
+            let panelAbierto = false;
+
+            // =============================================
+            // 2. CONFIGURAR RESTRICCIONES
+            // =============================================
+
+            const modal = new bootstrap.Modal(elementoModal, {
+
+                backdrop: "static",
+
+                keyboard: false,
+
+                focus: true
+
+            });
+
+            // =============================================
+            // 3. ABRIR FORMULARIO
+            // =============================================
+
+            boton.addEventListener("click", async function (evento) {
+
+                evento.preventDefault();
+
+                if (panelAbierto) {
+                    return;
+                }
+
+                panelAbierto = true;
+
+                const solicitud = new AbortController();
+
+                solicitudActual = solicitud;
+
+                contenido.innerHTML = `
+                    <div class="text-center py-5"
+                         role="status">
+
+                        <div class="spinner-border text-primary">
+                        </div>
+
+                        <p class="text-muted mt-3">
+                            Cargando formulario...
+                        </p>
+
+                    </div>
+                `;
+
+                modal.show();
+
+                try {
+
+                    const respuesta = await fetch(
+                        '@Url.Action("RegistrarPanel", "Emergencias")',
+                        {
+                            method: "GET",
+                            cache: "no-store",
+                            credentials: "same-origin",
+                            signal: solicitud.signal
+                        }
+                    );
+
+                    if (!respuesta.ok || respuesta.redirected) {
+
+                        throw new Error(
+                            "No fue posible cargar el formulario."
+                        );
+
+                    }
+
+                    const html = await respuesta.text();
+
+                    if (solicitud.signal.aborted ||
+                        solicitudActual !== solicitud) {
+
+                        return;
+
+                    }
+
+                    contenido.innerHTML = html;
+
+
+                    inicializarBuscadorPacientes(contenido);
+
+                    // Reactivar validaciones del formulario.
+
+                    if (window.jQuery &&
+                        window.jQuery.validator &&
+                        window.jQuery.validator.unobtrusive) {
+
+                        window.jQuery.validator.unobtrusive
+                            .parse(contenido);
+
+                    }
+
+                    modal.handleUpdate();
+
+                } catch (error) {
+
+                    if (error.name === "AbortError" ||
+                        solicitudActual !== solicitud) {
+
+                        return;
+
+                    }
+
+                    const mensaje = document.createElement("div");
+
+                    mensaje.className = "alert alert-danger";
+                    mensaje.setAttribute("role", "alert");
+
+                    mensaje.textContent =
+                        "No fue posible cargar el formulario. " +
+                        "Cierre el panel e intente nuevamente.";
+
+                    contenido.replaceChildren(mensaje);
+
+                }
+
+            });
+
+            // =============================================
+            // 4. CANCELAR CONSULTA AL CERRAR
+            // =============================================
+
+            elementoModal.addEventListener(
+                "hide.bs.modal",
+                function () {
+
+                    solicitudActual?.abort();
+
+                }
+            );
+
+            // =============================================
+            // 5. LIMPIAR PANEL DESPUÉS DE CERRAR
+            // =============================================
+
+            elementoModal.addEventListener(
+                "hidden.bs.modal",
+                function () {
+
+                    solicitudActual = null;
+
+                    panelAbierto = false;
+
+                    contenido.innerHTML = "";
+
+                    boton.focus();
+
+                }
+            );
+
+        });
+
+    </script>
+
+}
