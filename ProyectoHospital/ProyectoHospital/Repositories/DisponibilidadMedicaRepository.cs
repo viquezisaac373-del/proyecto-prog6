@@ -124,10 +124,14 @@ WHERE EmpleadoId = @EmpleadoId AND DiaSemana = @DiaSemana AND Activo = 1
             }
 
             const string sqlInsert = @"
+DECLARE @Ids TABLE (BloqueId INT NOT NULL);
+
 INSERT INTO dbo.DisponibilidadMedicaSemanal
     (EmpleadoId, DiaSemana, HoraInicio, HoraFin, Activo, UsuarioRegistroId)
-OUTPUT INSERTED.BloqueId
-VALUES (@EmpleadoId, @DiaSemana, @HoraInicio, @HoraFin, 1, @UsuarioId);";
+OUTPUT INSERTED.BloqueId INTO @Ids (BloqueId)
+VALUES (@EmpleadoId, @DiaSemana, @HoraInicio, @HoraFin, 1, @UsuarioId);
+
+SELECT BloqueId FROM @Ids;";
             int bloqueId;
             using (var cmd = new SqlCommand(sqlInsert, cn, tx))
             {
