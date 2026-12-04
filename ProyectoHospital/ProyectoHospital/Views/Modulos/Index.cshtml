@@ -44,6 +44,22 @@
             </div>
         }
 
+        @if (esAdmin || esMedico)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Atención médica</h2>
+                    <p>
+                        Gestionar la atención de pacientes,
+                        registrar diagnósticos, consultar expedientes
+                        clínicos y programar citas de seguimiento.
+                    </p>
+                    <a asp-controller="AtencionMedica" asp-action="Index"
+                       class="btn btn-primary mt-auto">Gestionar atención médica</a>
+                </div>
+            </div>
+        }
+
         @if (esAdmin)
         {
             <div class="col-md-4">
