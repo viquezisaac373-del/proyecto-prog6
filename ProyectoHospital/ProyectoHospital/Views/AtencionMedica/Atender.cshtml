@@ -1,0 +1,536 @@
+﻿@model ProyectoHospital.Models.ViewModels.AtencionMedicaDetalle
+
+@using ProyectoHospital.Models.ViewModels
+
+@{
+    ViewData["Title"] = "Atención del paciente";
+
+    var cita = Model.Cita;
+
+    var enfermedades =
+        ViewData["Enfermedades"]
+        as List<EnfermedadAtencionOpcion>
+        ?? new List<EnfermedadAtencionOpcion>();
+
+    bool enAtencion = cita.Estado == "EnAtencion";
+
+    bool puedeFinalizar =
+        enAtencion &&
+        !string.IsNullOrWhiteSpace(Model.Formulario.Diagnostico) &&
+        ViewData.ModelState.IsValid;
+}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between
+        align-items-center mb-3 flex-wrap gap-2">
+
+        <h2>Atención médica #@cita.CitaId</h2>
+
+        <a asp-action="Index"
+           asp-route-fecha="@cita.FechaHora.ToString("yyyy-MM-dd")"
+           class="btn btn-outline-secondary">
+
+            Volver a citas
+
+        </a>
+
+    </div>
+
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success">@exito</div>
+    }
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+
+    <!-- DATOS DE LA CITA -->
+
+    <div class="card mb-4">
+
+        <div class="card-header">
+            <strong>Información de la cita</strong>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <strong>Paciente</strong>
+                    <div>@cita.Paciente</div>
+                </div>
+
+                <div class="col-md-3">
+                    <strong>Fecha y hora</strong>
+                    <div>
+                        @cita.FechaHora.ToString("dd/MM/yyyy HH:mm")
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <strong>Estado</strong>
+                    <div>@cita.Estado</div>
+                </div>
+
+                <div class="col-md-3">
+                    <strong>Tipo de cita</strong>
+                    <div>@cita.TipoCita</div>
+                </div>
+
+                <div class="col-md-9">
+                    <strong>Motivo</strong>
+                    <div>@cita.Motivo</div>
+                </div>
+
+                <div class="col-md-4">
+                    <strong>Hora de llegada</strong>
+                    <div>
+                        @(cita.HoraLlegada?.ToString("dd/MM/yyyy HH:mm:ss")
+                            ?? "Pendiente")
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <strong>Inicio de atención</strong>
+                    <div>
+                        @(cita.HoraInicioAtencion?.ToString("dd/MM/yyyy HH:mm:ss")
+                            ?? "Pendiente")
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <strong>Fin de atención</strong>
+                    <div>
+                        @(cita.HoraFinAtencion?.ToString("dd/MM/yyyy HH:mm:ss")
+                            ?? "Pendiente")
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ACCIONES SEGUN ESTADO -->
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+
+        @if (cita.Estado == "Programada")
+        {
+            <form asp-action="RegistrarLlegada"
+                  asp-route-id="@cita.CitaId"
+                  asp-antiforgery="true"
+                  method="post">
+
+                <button type="submit"
+                        class="btn btn-primary">
+
+                    Registrar llegada
+
+                </button>
+
+            </form>
+        }
+
+        @if (cita.Estado == "EnEspera")
+        {
+            <form asp-action="IniciarAtencion"
+                  asp-route-id="@cita.CitaId"
+                  asp-antiforgery="true"
+                  method="post">
+
+                <button type="submit"
+                        class="btn btn-success">
+
+                    Iniciar atención médica
+
+                </button>
+
+            </form>
+        }
+
+        @if (cita.Estado == "Programada" ||
+             cita.Estado == "EnEspera" ||
+             cita.Estado == "EnAtencion")
+        {
+            <a asp-action="Expediente"
+               asp-route-id="@cita.CitaId"
+               class="btn btn-outline-primary">
+
+                Consultar expediente clínico
+
+            </a>
+        }
+
+        @if (cita.Estado == "Atendida" &&
+             cita.RequiereControl &&
+             !cita.TieneSeguimientoActivo)
+        {
+            <a asp-action="Seguimiento"
+               asp-route-id="@cita.CitaId"
+               class="btn btn-primary">
+
+                Programar seguimiento
+
+            </a>
+        }
+
+    </div>
+
+    <!-- FORMULARIO DE INFORMACION CLINICA -->
+    @if (enAtencion)
+    {
+        <div class="card mb-4">
+
+            <div class="card-header">
+                <strong>Información clínica</strong>
+            </div>
+
+            <div class="card-body">
+
+                <form asp-action="GuardarInformacion"
+                      asp-antiforgery="true"
+                      method="post"
+                      id="formularioClinico">
+
+                    <input asp-for="Formulario.CitaId"
+                           type="hidden" />
+
+                    <div asp-validation-summary="All"
+                         class="text-danger mb-3">
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label asp-for="Formulario.Diagnostico"
+                               class="form-label"></label>
+
+                        <textarea asp-for="Formulario.Diagnostico"
+                                  class="form-control"
+                                  rows="3"
+                                  maxlength="500"
+                                  required></textarea>
+
+                        <span asp-validation-for="Formulario.Diagnostico"
+                              class="text-danger"></span>
+
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label asp-for="Formulario.EnfermedadId"
+                               class="form-label"></label>
+
+                        <select asp-for="Formulario.EnfermedadId"
+                                class="form-select">
+
+                            <option value="">
+                                Seleccione una enfermedad (opcional)
+                            </option>
+
+                            @foreach (var enfermedad in enfermedades)
+                            {
+                                <option value="@enfermedad.EnfermedadId">
+
+                                    @enfermedad.Nombre
+                                    @(enfermedad.CodigoCIE10 is null
+                                        ? ""
+                                        : $" ({enfermedad.CodigoCIE10})")
+
+                                </option>
+                            }
+
+                        </select>
+
+                        <span asp-validation-for="Formulario.EnfermedadId"
+                              class="text-danger"></span>
+
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label asp-for="Formulario.Observaciones"
+                               class="form-label"></label>
+
+                        <textarea asp-for="Formulario.Observaciones"
+                                  class="form-control"
+                                  rows="4"
+                                  maxlength="1000"></textarea>
+
+                        <span asp-validation-for="Formulario.Observaciones"
+                              class="text-danger"></span>
+
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label asp-for="Formulario.ResultadosConsulta"
+                               class="form-label"></label>
+
+                        <textarea asp-for="Formulario.ResultadosConsulta"
+                                  class="form-control"
+                                  rows="4"
+                                  maxlength="1000"></textarea>
+
+                        <span asp-validation-for="Formulario.ResultadosConsulta"
+                              class="text-danger"></span>
+
+                    </div>
+
+                    <hr />
+
+                    <h5>Control médico</h5>
+
+                    <div class="form-check mb-3">
+
+                        <input asp-for="Formulario.RequiereControl"
+                               class="form-check-input" />
+
+                        <label asp-for="Formulario.RequiereControl"
+                               class="form-check-label"></label>
+
+                    </div>
+
+                    <div class="row">
+
+                        <div class="col-md-4 mb-3">
+
+                            <label asp-for="Formulario.FechaControlSugerida"
+                                   class="form-label"></label>
+
+                            <input asp-for="Formulario.FechaControlSugerida"
+                                   type="date"
+                                   min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                                   class="form-control" />
+
+                            <span asp-validation-for="Formulario.FechaControlSugerida"
+                                  class="text-danger"></span>
+
+                        </div>
+
+                        <div class="col-md-8 mb-3">
+
+                            <label asp-for="Formulario.IndicacionesControl"
+                                   class="form-label"></label>
+
+                            <textarea asp-for="Formulario.IndicacionesControl"
+                                      class="form-control"
+                                      rows="3"
+                                      maxlength="500"></textarea>
+
+                            <span asp-validation-for="Formulario.IndicacionesControl"
+                                  class="text-danger"></span>
+
+                        </div>
+
+                    </div>
+
+                    <p class="text-muted small">
+                        Si no requiere control médico, deje la fecha
+                        y las indicaciones de control vacías.
+                    </p>
+
+                    <button type="submit" class="btn btn-primary">
+                        Guardar información clínica
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+
+        <!-- FINALIZAR ATENCION -->
+
+        <div class="card mb-4">
+
+            <div class="card-body">
+
+                <h5>Finalizar atención médica</h5>
+
+                <p>
+                    Guarde primero toda la información clínica.
+                    Al finalizar se actualizará el historial del paciente.
+                </p>
+
+                @if (puedeFinalizar)
+                {
+                    <form asp-action="FinalizarAtencion"
+                          asp-route-id="@cita.CitaId"
+                          asp-antiforgery="true"
+                          method="post"
+                          id="formularioFinalizar">
+
+                        <button type="submit"
+                                id="btnFinalizar"
+                                class="btn btn-success">
+
+                            Finalizar atención
+
+                        </button>
+
+                    </form>
+
+                    <p id="avisoCambios"
+                       class="text-warning mt-2"
+                       hidden>
+
+                        Existen cambios sin guardar.
+                        Guarde la información antes de finalizar.
+
+                    </p>
+                }
+                else
+                {
+                    <button type="button"
+                            class="btn btn-secondary"
+                            disabled>
+
+                        Finalizar atención
+
+                    </button>
+                }
+
+            </div>
+
+        </div>
+    }
+    <!-- CITA PERDIDA POR INASISTENCIA -->
+    @if (cita.Estado == "NoAsistio")
+    {
+        <div class="alert alert-danger mb-4">
+
+            <h5>Cita perdida por inasistencia</h5>
+
+            <p>
+                El paciente no registró su llegada dentro
+                del horario permitido.
+            </p>
+
+            <p>
+                La llegada debe registrarse como máximo
+                15 minutos antes de la hora programada.
+                No se permiten llegadas tardías.
+            </p>
+
+            <p class="mb-0">
+                Para recibir atención médica, el paciente
+                deberá solicitar una nueva cita.
+            </p>
+
+        </div>
+    }
+    }
+    <!-- CONSULTA FINALIZADA -->
+    @if (cita.Estado == "Atendida")
+    {
+        <div class="alert alert-success">
+            La atención médica se encuentra finalizada.
+        </div>
+
+        <div class="card mb-4">
+
+            <div class="card-header">
+                <strong>Resultado de la atención</strong>
+            </div>
+
+            <div class="card-body">
+
+                <h6>Diagnóstico</h6>
+                <p class="text-break">
+                    @Model.Formulario.Diagnostico
+                </p>
+
+                <h6>Enfermedad diagnosticada</h6>
+                <p class="text-break">
+                    @(Model.NombreEnfermedad ?? "Sin enfermedad registrada")
+                </p>
+
+                <h6>Observaciones</h6>
+                <p class="text-break">
+                    @(Model.Formulario.Observaciones ?? "Sin observaciones")
+                </p>
+
+                <h6>Resultados de la consulta</h6>
+                <p class="text-break">
+                    @(Model.Formulario.ResultadosConsulta ?? "Sin resultados")
+                </p>
+
+                <hr />
+
+                <h6>Requiere control médico</h6>
+                <p>@(cita.RequiereControl ? "Sí" : "No")</p>
+
+                @if (cita.RequiereControl)
+                {
+                    <h6>Fecha de control sugerida</h6>
+                    <p>
+                        @(cita.FechaControlSugerida?.ToString("dd/MM/yyyy")
+                            ?? "No indicada")
+                    </p>
+
+                    <h6>Indicaciones de control</h6>
+                    <p>
+                        @(Model.Formulario.IndicacionesControl
+                            ?? "Sin indicaciones")
+                    </p>
+
+                    @if (cita.TieneSeguimientoActivo)
+                    {
+                        <div class="alert alert-info">
+                            Esta cita ya tiene un seguimiento activo.
+                        </div>
+                    }
+                }
+
+            </div>
+
+        </div>
+    }
+
+</div>
+
+<script>
+    (() => {
+        const formulario =
+            document.getElementById("formularioClinico");
+
+        const finalizar =
+            document.getElementById("btnFinalizar");
+
+        const aviso =
+            document.getElementById("avisoCambios");
+
+        if (formulario && finalizar) {
+
+            const marcarCambios = () => {
+                finalizar.disabled = true;
+
+                if (aviso) {
+                    aviso.hidden = false;
+                }
+            };
+
+            formulario.addEventListener("input", marcarCambios);
+            formulario.addEventListener("change", marcarCambios);
+        }
+
+        const formularioFinalizar =
+            document.getElementById("formularioFinalizar");
+
+        if (formularioFinalizar) {
+            formularioFinalizar.addEventListener("submit", e => {
+
+                if (!confirm(
+                    "¿Desea finalizar definitivamente la atención médica?"
+                )) {
+                    e.preventDefault();
+                }
+            });
+        }
+    })();
+</script>
