@@ -1,0 +1,98 @@
+﻿@model EnfermedadDetalleViewModel
+@{
+    var e = Model.Enfermedad;
+    ViewData["Title"] = e.Nombre;
+    string confirmacion = e.Activa
+        ? (Model.Uso.EnUso
+            ? "Esta enfermedad está en uso. Los registros existentes se conservan, pero dejará de ofrecerse en nuevos registros. ¿Desactivarla?"
+            : "¿Confirma que desea desactivar esta enfermedad?")
+        : "¿Confirma que desea reactivar esta enfermedad?";
+}
+
+<div class="container my-4 mb-5">
+    <header class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h1 class="h3 mb-1">@e.Nombre</h1>
+            @if (e.Activa)
+            {
+                <span class="badge text-bg-success">Activa</span>
+            }
+            else
+            {
+                <span class="badge text-bg-secondary">Inactiva</span>
+            }
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            @if (Model.PuedeEditar)
+            {
+                <a asp-action="Editar" asp-route-id="@e.EnfermedadId" class="btn btn-primary">Editar</a>
+            }
+            @if (Model.PuedeCambiarEstado)
+            {
+                <form asp-action="CambiarEstado" method="post" asp-antiforgery="true" class="m-0"
+                      onsubmit="return confirm('@confirmacion');">
+                    <input type="hidden" name="id" value="@e.EnfermedadId" />
+                    <input type="hidden" name="activar" value="@(e.Activa ? "false" : "true")" />
+                    <button type="submit" class="btn @(e.Activa ? "btn-outline-danger" : "btn-outline-success")">
+                        @(e.Activa ? "Desactivar" : "Reactivar")
+                    </button>
+                </form>
+            }
+        </div>
+    </header>
+
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success" role="status">@exito</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Código CIE-10</dt>
+                <dd class="col-sm-9">@(e.CodigoCIE10 ?? "—")</dd>
+
+                <dt class="col-sm-3">Especialidad</dt>
+                <dd class="col-sm-9">@(e.Especialidad ?? "—")</dd>
+
+                <dt class="col-sm-3">Descripción</dt>
+                <dd class="col-sm-9">@(e.Descripcion ?? "—")</dd>
+
+                <dt class="col-sm-3">Síntomas</dt>
+                <dd class="col-sm-9">@(e.Sintomas ?? "—")</dd>
+
+                <dt class="col-sm-3">Tratamiento general</dt>
+                <dd class="col-sm-9">@(e.TratamientoGeneral ?? "—")</dd>
+
+                <dt class="col-sm-3">Prevención</dt>
+                <dd class="col-sm-9 mb-0">@(e.Prevencion ?? "—")</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header"><h2 class="h6 mb-0">Uso en el hospital</h2></div>
+        <div class="card-body">
+            <div class="row g-3 text-center">
+                <div class="col-md-4">
+                    <div class="text-muted small">Pacientes con la enfermedad activa</div>
+                    <strong class="h4">@Model.Uso.PacientesActivos</strong>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-muted small">Citas asociadas</div>
+                    <strong class="h4">@Model.Uso.Citas</strong>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-muted small">Medicaciones configuradas</div>
+                    <strong class="h4">@Model.Uso.Medicaciones</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver al listado</a>
+</div>

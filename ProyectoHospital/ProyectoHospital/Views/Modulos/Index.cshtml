@@ -59,6 +59,33 @@
             </div>
         }
 
+        <div class="col-md-4">
+            <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                <h2 class="h5">Medicamentos</h2>
+                <p>Consultar y gestionar el catálogo de medicamentos y sus características.</p>
+                <a asp-controller="Medicamentos" asp-action="Index"
+                   class="btn btn-primary mt-auto">Consultar medicamentos</a>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                <h2 class="h5">Enfermedades</h2>
+                <p>Consultar y gestionar el catálogo de enfermedades, sus síntomas, descripciones, tratamientos, prevención y especialidades médicas.</p>
+                <a asp-controller="Enfermedades" asp-action="Index"
+                   class="btn btn-primary mt-auto">Ver enfermedades</a>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                <h2 class="h5">Medicaciones</h2>
+                <p>Administrar el catálogo de medicamentos, controlar el inventario y consultar su asociación con las diferentes enfermedades.</p>
+                <a asp-controller="Medicacion" asp-action="Index"
+                   class="btn btn-primary mt-auto">Ver  Medicaciones</a>
+            </div>
+        </div>
+
         @if (esAdmin)
         {
             <div class="col-md-4">

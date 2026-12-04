@@ -1,0 +1,124 @@
+@model EnfermedadesIndexViewModel
+@{
+    ViewData["Title"] = "Enfermedades";
+}
+
+<div class="container my-4 mb-5">
+    <header class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h1 class="h3">Catálogo de enfermedades</h1>
+            <p class="text-muted mb-0">
+                Síntomas, tratamiento general, prevención y especialidad médica.
+            </p>
+        </div>
+        @if (Model.PuedeCrear)
+        {
+            <a asp-action="Crear" class="btn btn-primary">Registrar enfermedad</a>
+        }
+    </header>
+
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success" role="status">@exito</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+    <form method="get" asp-action="Index" class="row g-2 align-items-end mb-3" role="search">
+        <div class="col-md-5">
+            <label for="q" class="form-label">Buscar</label>
+            <input id="q" name="q" value="@Model.Texto" maxlength="150" class="form-control"
+                   placeholder="Nombre, código CIE-10, síntoma…" />
+        </div>
+        <div class="col-md-3">
+            <label for="especialidad" class="form-label">Especialidad</label>
+            <select id="especialidad" name="especialidad" class="form-select">
+                <option value="">Todas</option>
+                @foreach (var esp in Model.Especialidades)
+                {
+                    <option value="@esp"
+                            selected="@string.Equals(esp, Model.Especialidad, StringComparison.OrdinalIgnoreCase)">@esp</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label for="estado" class="form-label">Estado</label>
+            <select id="estado" name="estado" class="form-select">
+                <option value="activas" selected="@(Model.Estado == "activas")">Activas</option>
+                <option value="inactivas" selected="@(Model.Estado == "inactivas")">Inactivas</option>
+                <option value="todas" selected="@(Model.Estado == "todas")">Todas</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill">Buscar</button>
+            <a class="btn btn-outline-primary flex-fill" asp-action="Index">Limpiar</a>
+        </div>
+    </form>
+
+    <p class="text-muted small mb-2">
+        @Model.Resultados.Count resultado(s).
+        @if (Model.LimiteAlcanzado)
+        {
+            <span class="text-warning-emphasis">
+                Se muestran los primeros @EnfermedadesIndexViewModel.LimiteResultados; refine la búsqueda.
+            </span>
+        }
+    </p>
+
+    @if (Model.Resultados.Count == 0)
+    {
+        <div class="alert alert-info" role="status">
+            No se encontraron enfermedades con los filtros indicados.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle bg-white border">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Nombre</th>
+                        <th scope="col">CIE-10</th>
+                        <th scope="col">Especialidad</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in Model.Resultados)
+                    {
+                        <tr class="@(e.Activa ? "" : "text-muted")">
+                            <td>
+                                <a asp-action="Detalle" asp-route-id="@e.EnfermedadId">@e.Nombre</a>
+                            </td>
+                            <td>@(e.CodigoCIE10 ?? "—")</td>
+                            <td>@(e.Especialidad ?? "—")</td>
+                            <td>
+                                @if (e.Activa)
+                                {
+                                    <span class="badge" style="background-color: #D1EEDB; color: #216B3A;">Activa</span>
+                                }
+                                else
+                                {
+                                    <span class="badge" style="background-color: #E5E5E5; color: #555555;">Inactiva</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="Detalle" asp-route-id="@e.EnfermedadId"
+                                   class="btn btn-sm btn-outline-primary">Ver</a>
+                                @if (Model.PuedeEditar)
+                                {
+                                    <a asp-action="Editar" asp-route-id="@e.EnfermedadId"
+                                       class="btn btn-sm btn-outline-secondary">Editar</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,9 +1,10 @@
 using Microsoft.AspNetCore.Authentication;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Identity;
-using ProyectoHospital.Models.Entities;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using ProyectoHospital.Models.Entities;
+using ProyectoHospital.Repositories;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,6 +38,14 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.BitacoraRepository>();
 
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.EnfermedadesRepository>();
+
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.MedicamentosRepository>();
+
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.MedicacionRepository>();
 // Alta, consulta y gestión de nacimientos.
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.RecienNacidoRepository>();
