@@ -1,0 +1,121 @@
+@model MisNotificacionesViewModel
+@{
+    ViewData["Title"] = "Mis notificaciones";
+}
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+        <div>
+            <h2>Mis notificaciones</h2>
+            <p class="text-muted mb-0">Avisos de las citas relacionadas con usted.</p>
+        </div>
+        @if (Model.Nuevas > 0)
+        {
+            <form asp-action="MarcarTodas" method="post" class="m-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="nuevas" value="@Model.SoloNuevas.ToString().ToLower()" />
+                <button type="submit" class="btn btn-primary">Marcar todas como vistas</button>
+            </form>
+        }
+    </div>
+
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success" role="status">@exito</div>
+    }
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+
+    <ul class="nav nav-tabs notificaciones-tabs">
+        <li class="nav-item">
+            <a class="nav-link @(!Model.SoloNuevas ? "active" : "")" asp-action="Index">Todas</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(Model.SoloNuevas ? "active" : "")" asp-action="Index" asp-route-nuevas="true">
+                Nuevas
+                @if (Model.Nuevas > 0)
+                {
+                    <span class="badge rounded-pill bg-danger ms-1">@Model.Nuevas</span>
+                }
+            </a>
+        </li>
+    </ul>
+
+    <div class="card shadow-sm notificaciones-card">
+        @if (Model.Error is not null)
+        {
+            <div class="alert alert-danger m-3" role="alert">@Model.Error</div>
+        }
+        else if (Model.Notificaciones.Count == 0)
+        {
+            <div class="alert alert-info m-3" role="status">
+                @(Model.SoloNuevas ? "No tiene notificaciones nuevas." : "Todavía no tiene notificaciones.")
+            </div>
+        }
+        else
+        {
+            <ul class="list-group list-group-flush">
+                @foreach (var n in Model.Notificaciones)
+                {
+                    <li class="list-group-item notificacion @(n.EsNueva ? "notificacion-nueva" : "")">
+                        <div class="d-flex flex-wrap justify-content-between gap-2">
+                            <div class="small text-muted">
+                                @n.FechaHora.ToString("dd/MM/yyyy HH:mm")
+                                @if (n.CitaId.HasValue)
+                                {
+                                    <span>· Cita #@n.CitaId</span>
+                                }
+                                @if (n.Paciente is not null)
+                                {
+                                    <span>· @n.Paciente</span>
+                                }
+                            </div>
+                            @if (n.EsNueva)
+                            {
+                                <span class="badge bg-primary">Nueva</span>
+                            }
+                            else
+                            {
+                                <span class="small text-muted">Vista el @n.FechaLectura!.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                            }
+                        </div>
+                        <p class="mb-2 mt-1">@n.Mensaje</p>
+                        @if (n.EsNueva)
+                        {
+                            <form asp-action="MarcarVista" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@n.NotificacionId" />
+                                <input type="hidden" name="nuevas" value="@Model.SoloNuevas.ToString().ToLower()" />
+                                <input type="hidden" name="pagina" value="@Model.Pagina" />
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Marcar como vista</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    @if (Model.Error is null && Model.TotalPaginas > 1)
+    {
+        <nav class="mt-3" aria-label="Paginación de notificaciones">
+            <ul class="pagination pagination-sm justify-content-center flex-wrap citas-paginacion">
+                <li class="page-item @(Model.Pagina == 1 ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-nuevas="@Model.SoloNuevas" asp-route-pagina="@(Model.Pagina - 1)">Anterior</a>
+                </li>
+                @for (int p = 1; p <= Model.TotalPaginas; p++)
+                {
+                    <li class="page-item @(p == Model.Pagina ? "active" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-nuevas="@Model.SoloNuevas" asp-route-pagina="@p">@p</a>
+                    </li>
+                }
+                <li class="page-item @(Model.Pagina == Model.TotalPaginas ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-nuevas="@Model.SoloNuevas" asp-route-pagina="@(Model.Pagina + 1)">Siguiente</a>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>

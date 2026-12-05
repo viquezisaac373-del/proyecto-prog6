@@ -3,10 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ProyectoHospital.Controllers
 {
-    // Panel solo de módulos realmente integrados en esta rama.
-    // Las rutas provisionales de citas y medicamentos no se anuncian
-    // como disponibles para el usuario.
-    [Authorize(Roles = "Administrador,Medico,Médico,Secretaria,Recepcion")]
+    // Panel de módulos disponibles según el rol del usuario.
+    [Authorize(Roles = "Administrador,Medico,Médico,Secretaria,Recepcion,Cliente")]
     public class ModulosController : Controller
     {
         [HttpGet]

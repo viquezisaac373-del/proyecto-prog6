@@ -1,0 +1,74 @@
+@model CitaRegistroPaginaViewModel
+
+<form asp-action="Registrar" method="post" novalidate data-cita-form data-titulo="Nueva cita"
+      data-horas-url="@Url.Action("HorasDisponibles", "Citas")">
+    @Html.AntiForgeryToken()
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+    <div class="mb-3">
+        <label asp-for="Cita.PacienteId" class="form-label"></label>
+        <select asp-for="Cita.PacienteId" class="form-select" data-paciente>
+            <option value="0">Seleccione un paciente</option>
+            @foreach (var p in Model.Pacientes)
+            {
+                <option value="@p.Id">@p.Texto</option>
+            }
+        </select>
+        <span asp-validation-for="Cita.PacienteId" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Cita.EmpleadoId" class="form-label"></label>
+        <select asp-for="Cita.EmpleadoId" class="form-select" data-medico>
+            <option value="0">Seleccione un médico</option>
+            @foreach (var m in Model.Medicos)
+            {
+                <option value="@m.Id">@m.Texto</option>
+            }
+        </select>
+        <span asp-validation-for="Cita.EmpleadoId" class="text-danger small"></span>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-12 col-md-4">
+            <label asp-for="Cita.Fecha" class="form-label"></label>
+            <input asp-for="Cita.Fecha" type="date" asp-format="{0:yyyy-MM-dd}" data-fecha
+                   min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                   max="@DateTime.Today.AddDays(365).ToString("yyyy-MM-dd")"
+                   class="form-control" />
+            <span asp-validation-for="Cita.Fecha" class="text-danger small"></span>
+        </div>
+        <div class="col-12 col-md-4">
+            <label asp-for="Cita.Hora" class="form-label"></label>
+            <select asp-for="Cita.Hora" class="form-select" data-hora data-seleccionada="@Model.Cita.Hora">
+                <option value="">Seleccione médico y fecha</option>
+            </select>
+            <span asp-validation-for="Cita.Hora" class="text-danger small"></span>
+        </div>
+        <div class="col-12 col-md-4">
+            <label asp-for="Cita.TipoCita" class="form-label"></label>
+            <select asp-for="Cita.TipoCita" class="form-select">
+                @foreach (var t in CitasIndexViewModel.TiposRegistro)
+                {
+                    <option value="@t">@CitasIndexViewModel.TextoTipo(t)</option>
+                }
+            </select>
+            <span asp-validation-for="Cita.TipoCita" class="text-danger small"></span>
+        </div>
+    </div>
+
+    <div class="alert alert-warning small py-2 d-none" role="status" data-aviso-horas></div>
+
+    <div class="mb-4">
+        <label asp-for="Cita.Motivo" class="form-label"></label>
+        <textarea asp-for="Cita.Motivo" rows="3" maxlength="300" class="form-control"
+                  placeholder="Motivo de la consulta"></textarea>
+        <span asp-validation-for="Cita.Motivo" class="text-danger small"></span>
+    </div>
+
+    <div class="d-flex gap-2 justify-content-end">
+        <a class="btn btn-outline-primary" asp-action="Index" data-cerrar>Cancelar</a>
+        <button type="submit" class="btn btn-primary">Registrar cita</button>
+    </div>
+</form>

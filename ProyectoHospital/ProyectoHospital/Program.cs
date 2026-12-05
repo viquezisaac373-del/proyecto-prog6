@@ -37,13 +37,34 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.BitacoraRepository>();
 
-// HU33: ventas administrativas y compras autónomas.
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.CitaRepository>();
+
+// Atención médica y expediente clínico.
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.AtencionMedicaRepository>();
+
+// Actualización automática de citas vencidas.
+builder.Services.AddHostedService<
+    ProyectoHospital.Services.CitasVencidasService>();
+builder.Services.AddScoped<
+    ProyectoHospital.Repositories.NotificacionRepository>();
+
+// HU25: cliente SOAP de consultas semanales de horarios médicos.
+builder.Services.AddScoped<ProyectoHospital.Services.HorariosMedicosWcfClient>();
+
+// HU33: ventas y compras de clientes.
 builder.Services.AddScoped<ProyectoHospital.Repositories.VentaRepository>();
 builder.Services.AddScoped<ProyectoHospital.Repositories.ClienteComprasRepository>();
+
 
 // Alta, consulta y gestión de nacimientos.
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.RecienNacidoRepository>();
+
+// Control de entradas, salidas y consultas de visitantes.
+builder.Services.AddScoped<
+    ProyectoHospital.Services.VisitantesService>();
 
 // PasswordHasher de ASP.NET Core Identity (PBKDF2, versión Identity V3).
 // Se mantiene el mismo formato verificable al actualizar su costo.
@@ -81,7 +102,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 {
                     var usuarios = context.HttpContext.RequestServices
                         .GetRequiredService<ProyectoHospital.Repositories.UsuarioRepository>();
-                    var (activo, rolesActuales) = await usuarios.ObtenerEstadoSesionAsync(usuarioId);
+
+                    var (activo, rolesActuales) =
+                        await usuarios.ObtenerEstadoSesionAsync(usuarioId);
 
                     var rolesCookie = context.Principal!
                         .FindAll(ClaimTypes.Role)
@@ -99,13 +122,17 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                     var logger = context.HttpContext.RequestServices
                         .GetRequiredService<ILoggerFactory>()
                         .CreateLogger("Hospinomenal.ValidacionSesion");
-                    logger.LogError(ex, "No fue posible revalidar la sesión del usuario {UsuarioId}.", usuarioId);
+
+                    logger.LogError(ex,
+                        "No fue posible revalidar la sesión del usuario {UsuarioId}.",
+                        usuarioId);
                 }
             }
 
             if (!sesionValida)
             {
                 context.RejectPrincipal();
+
                 await context.HttpContext.SignOutAsync(
                     CookieAuthenticationDefaults.AuthenticationScheme);
             }

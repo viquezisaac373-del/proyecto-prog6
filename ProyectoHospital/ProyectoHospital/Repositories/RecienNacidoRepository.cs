@@ -645,8 +645,8 @@ namespace ProyectoHospital.Repositories
                 IF @@ROWCOUNT <> 1
                     THROW 51951, N'No se pudo actualizar el expediente del bebé.', 1;
 
-                UPDATE dbo.Nacimientos
-                SET TipoParto = @TipoParto, Semanas_Gestacion = @SemanasGestacion,
+               UPDATE dbo.Nacimientos
+                SET Semanas_Gestacion = @SemanasGestacion,
                     Peso_en_Gramos = @PesoEnGramos,
                     Talla_Centimetros = @TallaCentimetros,
                     Apgar1Min = @Apgar1Min, Apgar5Min = @Apgar5Min,
@@ -700,7 +700,6 @@ namespace ProyectoHospital.Repositories
                     comando.Parameters.Add("@TelefonoEmergencia", SqlDbType.NVarChar, 20).Value = modelo.TelefonoEmergencia.Trim();
                     comando.Parameters.Add("@FechaHoraNacimiento", SqlDbType.DateTime2).Value =
                         modelo.FechaHoraNacimiento!.Value; // Consulta de coherencia, no modifica el nacimiento.
-                    comando.Parameters.Add("@TipoParto", SqlDbType.NVarChar, 30).Value = modelo.TipoParto;
 
                     comando.Parameters.Add("@SemanasGestacion", SqlDbType.TinyInt).Value =
                         (object?)modelo.SemanasGestacion ?? DBNull.Value;

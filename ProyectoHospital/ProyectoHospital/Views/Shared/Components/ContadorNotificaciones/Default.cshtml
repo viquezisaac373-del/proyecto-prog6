@@ -1,0 +1,7 @@
+@model int
+
+@if (Model > 0)
+{
+    <span class="badge rounded-pill bg-danger notificaciones-contador">@(Model > 99 ? "99+" : Model.ToString())</span>
+    <span class="visually-hidden">@Model nuevas</span>
+}
