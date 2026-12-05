@@ -18,7 +18,8 @@ public sealed class AltaProveedorViewModel
     public string? Correo { get; set; }
     [Required, StringLength(250, MinimumLength = 5)]
     public string Direccion { get; set; } = "";
-    [Required, RegularExpression("Medicamentos|Equipos|Instrumentos|Mixto")]
+    [Required, RegularExpression("^(Medicamentos|Equipos|Instrumentos|Mixto|Comercial)$",
+        ErrorMessage = "Seleccione una categoría de proveedor válida.")]
     public string Categoria { get; set; } = "Medicamentos";
 }
 
@@ -30,7 +31,8 @@ public sealed class AltaProductoInventarioViewModel
     [Required, RegularExpression(@"^[A-Za-z0-9_-]{3,50}$")]
     [Display(Name = "Código interno")]
     public string Codigo { get; set; } = "";
-    [Required, RegularExpression("Medicamentos|Equipos|Instrumentos")]
+    [Required, RegularExpression("^(Medicamentos|Equipos|Instrumentos|Bebidas|Alimentos|Higiene personal|Artículos generales)$",
+        ErrorMessage = "Seleccione una categoría de producto válida.")]
     public string Categoria { get; set; } = "Medicamentos";
     [StringLength(300)]
     public string? Descripcion { get; set; }

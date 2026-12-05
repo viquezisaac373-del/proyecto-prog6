@@ -1,0 +1,23 @@
+name: HU33 - build MVC
+# Una comprobación por actualización del PR, sin duplicar eventos push/PR.
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: hu33-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore ProyectoHospital/ProyectoHospital.slnx
+      - name: Build
+        run: dotnet build ProyectoHospital/ProyectoHospital.slnx --configuration Release --no-restore

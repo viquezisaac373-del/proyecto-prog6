@@ -1,0 +1,94 @@
+@model ProyectoHospital.Models.ViewModels.VentaDetalleViewModel
+<div class="modal-header">
+    <h2 class="modal-title h5" id="ventasDetalleModalTitulo">Pedido #@Model.VentaId — @Model.Estado</h2>
+    <button type="button" class="btn-close no-imprimir" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+</div>
+<div class="modal-body">
+    <div class="alert d-none no-imprimir" data-detalle-feedback role="status"></div>
+    <section id="ventaComprobanteImprimible" class="bg-white p-2">
+        <h3 class="h5">Hospinomenal — Comprobante interno de venta</h3>
+        <p class="small text-muted">Comprobante interno de demostración académica (sin validez tributaria).</p>
+        <dl class="row">
+            <dt class="col-sm-4">Pedido / estado</dt><dd class="col-sm-8">#@Model.VentaId — @Model.Estado</dd>
+            <dt class="col-sm-4">Fecha del pedido</dt><dd class="col-sm-8">@Model.Fecha.ToString("dd/MM/yyyy HH:mm")</dd>
+            <dt class="col-sm-4">Cliente</dt><dd class="col-sm-8">@Model.Cliente</dd>
+            <dt class="col-sm-4">Identificación</dt><dd class="col-sm-8">@(Model.IdentificacionCliente ?? "Sin dato")</dd>
+            <dt class="col-sm-4">Empleado</dt><dd class="col-sm-8">@Model.Empleado</dd>
+            @if (Model.Estado == "Pagada")
+            {
+                <dt class="col-sm-4">Consecutivo interno</dt><dd class="col-sm-8">@Model.FacturaInterna</dd>
+                <dt class="col-sm-4">Método registrado</dt><dd class="col-sm-8">@Model.MetodoPago</dd>
+                <dt class="col-sm-4">Fecha de pago</dt><dd class="col-sm-8">@Model.FechaFactura?.ToString("dd/MM/yyyy HH:mm")</dd>
+            }
+        </dl>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr><th>Producto</th><th>Código</th><th class="text-end">Cant.</th><th class="text-end">Precio</th><th class="text-end">Total</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var linea in Model.Lineas)
+                    {
+                        <tr>
+                            <td>@linea.Producto</td><td>@linea.Codigo</td>
+                            <td class="text-end">@linea.Cantidad</td>
+                            <td class="text-end">₡@linea.Precio.ToString("N2")</td>
+                            <td class="text-end">₡@linea.Total.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr><th colspan="4" class="text-end">Subtotal</th><td class="text-end">₡@Model.Subtotal.ToString("N2")</td></tr>
+                    <tr><th colspan="4" class="text-end">Descuento (@Model.DescuentoPct.ToString("N2")%)</th><td class="text-end">-₡@Model.Descuento.ToString("N2")</td></tr>
+                    <tr><th colspan="4" class="text-end">Impuesto (@Model.ImpuestoPct.ToString("N2")%)</th><td class="text-end">₡@Model.Impuesto.ToString("N2")</td></tr>
+                    <tr class="table-light"><th colspan="4" class="text-end">Total</th><th class="text-end">₡@Model.Total.ToString("N2")</th></tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
+
+    @if (Model.Estado == "Pendiente")
+    {
+        <div class="alert alert-warning no-imprimir">
+            Antes de confirmar el pago, compruebe que se recibió por el medio indicado.
+            El sistema solo registra la operación; no realiza cargos bancarios.
+        </div>
+        <form asp-controller="Ventas" asp-action="Cobrar" method="post" asp-antiforgery="true"
+              data-venta-operacion class="row g-2 align-items-end no-imprimir mb-3">
+            <input type="hidden" name="id" value="@Model.VentaId" />
+            <div class="col-sm-6">
+                <label for="metodoPagoPanel" class="form-label">Método de pago recibido</label>
+                <select id="metodoPagoPanel" name="metodoPago" class="form-select" required>
+                    <option value="">Seleccione...</option>
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Tarjeta">Tarjeta</option>
+                    <option value="SINPE">SINPE</option>
+                    <option value="Transferencia">Transferencia</option>
+                </select>
+            </div>
+            <div class="col-sm-6">
+                <button type="submit" class="btn btn-success w-100"
+                        data-confirmar="¿Ya se recibió el pago de este pedido?">
+                    Registrar pago recibido
+                </button>
+            </div>
+        </form>
+        <form asp-controller="Ventas" asp-action="Anular" method="post" asp-antiforgery="true"
+              data-venta-operacion class="no-imprimir">
+            <input type="hidden" name="id" value="@Model.VentaId" />
+            <button type="submit" class="btn btn-outline-danger"
+                    data-confirmar="¿Anular este pedido pendiente?">Anular pedido pendiente</button>
+        </form>
+    }
+    else if (Model.Estado == "Anulada")
+    {
+        <p class="text-muted">Pedido anulado: no genera salida de inventario.</p>
+    }
+</div>
+<div class="modal-footer no-imprimir">
+    @if (Model.Estado == "Pagada")
+    {
+        <button type="button" class="btn btn-primary" data-imprimir-venta>Imprimir comprobante</button>
+    }
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+</div>

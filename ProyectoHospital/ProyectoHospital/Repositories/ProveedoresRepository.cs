@@ -120,7 +120,7 @@ ORDER BY a.FechaRecepcion DESC, a.AbastecimientoId DESC;";
 
         if (nombre.Length is < 3 or > 100 || identificacion.Length is < 4 or > 30 ||
             telefono.Length is < 8 or > 20 || direccion.Length is < 5 or > 250 ||
-            !new[] { "Medicamentos", "Equipos", "Instrumentos", "Mixto" }.Contains(p.Categoria))
+            !new[] { "Medicamentos", "Equipos", "Instrumentos", "Mixto", "Comercial" }.Contains(p.Categoria))
             throw new InvalidOperationException("Complete correctamente los datos del proveedor.");
 
         await using var cn = new SqlConnection(_conexion);
@@ -164,7 +164,8 @@ VALUES (@Nombre, @Identificacion, @Telefono, @Correo, @Direccion, @Categoria, @U
         string codigo = p.Codigo.Trim().ToUpperInvariant();
         string? descripcion = string.IsNullOrWhiteSpace(p.Descripcion) ? null : p.Descripcion.Trim();
         if (nombre.Length is < 3 or > 200 || codigo.Length is < 3 or > 50 ||
-            !new[] { "Medicamentos", "Equipos", "Instrumentos" }.Contains(p.Categoria))
+            !new[] { "Medicamentos", "Equipos", "Instrumentos", "Bebidas",
+                "Alimentos", "Higiene personal", "Artículos generales" }.Contains(p.Categoria))
             throw new InvalidOperationException("Complete correctamente los datos del producto.");
 
         await using var cn = new SqlConnection(_conexion);
@@ -187,7 +188,7 @@ VALUES (@Nombre, @Codigo, @Categoria, @Descripcion, 0, 0, 0, 1);";
                 id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
             }
             await AuditarAsync(cn, tx, actor, "INSERT", "Inventario", id,
-                $"Producto interno para abastecimiento: código {codigo}");
+                $"Producto de inventario creado (inicialmente no vendible): código {codigo}; categoría {p.Categoria}");
             tx.Commit();
             return id;
         }

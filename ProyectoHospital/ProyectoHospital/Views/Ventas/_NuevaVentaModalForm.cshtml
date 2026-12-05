@@ -1,0 +1,93 @@
+@model ProyectoHospital.Models.ViewModels.VentaNuevaPaginaViewModel
+<form asp-controller="Ventas" asp-action="Nueva" asp-antiforgery="true" method="post" id="formNuevaVentaPanel" class="d-flex flex-column overflow-hidden" style="min-height: 0;">
+    <div class="modal-body">
+        <div class="alert alert-warning small">
+            Registre un pedido para un cliente existente. El stock se descuenta cuando se confirma el pago recibido.
+            Los porcentajes de descuento e impuesto deben verificarse para cada operación.
+        </div>
+        <div class="alert alert-danger d-none" role="alert" data-venta-error></div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label asp-for="Formulario.ClienteId" class="form-label">Cliente</label>
+                <select asp-for="Formulario.ClienteId" class="form-select" required>
+                    <option value="0">Seleccione cliente...</option>
+                    @foreach (var cliente in Model.Clientes)
+                    {
+                        <option value="@cliente.Id">@cliente.Etiqueta</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Formulario.EmpleadoId" class="form-label">Empleado responsable</label>
+                <select asp-for="Formulario.EmpleadoId" class="form-select" required>
+                    <option value="0">Seleccione empleado...</option>
+                    @foreach (var empleado in Model.Empleados)
+                    {
+                        <option value="@empleado.Id">@empleado.Etiqueta</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <h3 class="h6">Artículos para venta al público</h3>
+        <p class="small text-muted">Seleccione hasta seis productos diferentes. Los artículos de uso interno no vendibles no aparecen en esta lista.</p>
+        @if (Model.Productos.Count == 0)
+        {
+            <div class="alert alert-info">
+                No hay artículos vendibles con existencias y precio positivo.
+                @if (User.IsInRole("Administrador"))
+                {
+                    <span>Cierre esta ventana, abra «Clasificar productos» y revise los artículos del inventario.</span>
+                }
+                else
+                {
+                    <span>Solicite a un administrador revisar el inventario.</span>
+                }
+            </div>
+        }
+        @for (var i = 0; i < Model.Formulario.Lineas.Count; i++)
+        {
+            <div class="row g-2 mb-2 linea-venta">
+                <div class="col-md-9">
+                    <label class="visually-hidden" for="Formulario_Lineas_@(i)__InventarioId">Producto @(i + 1)</label>
+                    <select asp-for="Formulario.Lineas[i].InventarioId" class="form-select producto-venta">
+                        <option value="0">Sin producto</option>
+                        @foreach (var producto in Model.Productos)
+                        {
+                            <option value="@producto.InventarioId"
+                                    data-precio="@producto.Precio.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                    data-stock="@producto.Stock">
+                                @producto.Nombre — @producto.Codigo — ₡@producto.Precio.ToString("N2") — existencias: @producto.Stock
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="visually-hidden" for="Formulario_Lineas_@(i)__Cantidad">Cantidad del producto @(i + 1)</label>
+                    <input asp-for="Formulario.Lineas[i].Cantidad" class="form-control cantidad-venta"
+                           type="number" min="1" max="10000" />
+                </div>
+            </div>
+        }
+        <div class="row g-3 mt-3">
+            <div class="col-md-4">
+                <label asp-for="Formulario.DescuentoPct" class="form-label">Descuento (%)</label>
+                <input asp-for="Formulario.DescuentoPct" class="form-control" type="number" step="0.01" min="0" max="100" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Formulario.ImpuestoPct" class="form-label">Impuesto (%)</label>
+                <input asp-for="Formulario.ImpuestoPct" class="form-control" type="number" step="0.01" min="0" max="100" />
+            </div>
+            <div class="col-md-4">
+                <label for="totalEstimadoPanel" class="form-label">Total estimado</label>
+                <div id="totalEstimadoPanel" class="form-control bg-light" aria-live="polite">₡0,00</div>
+            </div>
+        </div>
+        <p class="small text-muted mt-2">Al guardar, el servidor vuelve a verificar el catálogo, precios y existencias en SQL Server.</p>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary" disabled="@(Model.Productos.Count == 0 || Model.Empleados.Count == 0 || Model.Clientes.Count == 0)">
+            Guardar pedido pendiente
+        </button>
+    </div>
+</form>

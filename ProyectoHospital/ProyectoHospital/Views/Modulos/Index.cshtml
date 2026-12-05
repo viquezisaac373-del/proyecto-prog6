@@ -28,6 +28,17 @@
 
     <div class="row g-3">
 
+        @if (esAdmin || esSecretaria || esRecepcion)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Ventas internas</h2>
+                    <p>Registrar pedidos, pagos recibidos, comprobantes internos y movimientos de inventario.</p>
+                    <a asp-controller="Ventas" asp-action="Index" class="btn btn-primary mt-auto">Gestionar ventas</a>
+                </div>
+            </div>
+        }
+
         @if (accesoCitas)
         {
             <div class="col-md-4">
