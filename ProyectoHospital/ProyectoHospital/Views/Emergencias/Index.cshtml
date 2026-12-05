@@ -2,6 +2,8 @@
 
 @{
     ViewData["Title"] = "Emergencias";
+    bool puedeRegistrar = User.IsInRole("Administrador") || User.IsInRole("Secretaria") || User.IsInRole("Recepcion");
+    bool puedeValorar = User.IsInRole("Administrador") || User.IsInRole("Medico") || User.IsInRole("Médico");
 }
 
 <div class="container-fluid py-3">
@@ -19,6 +21,8 @@
             </p>
         </div>
 
+        @if (puedeRegistrar)
+        {
         <a asp-controller="Emergencias"
            asp-action="Registrar"
            id="btnNuevaEmergencia"
@@ -27,10 +31,15 @@
             Registrar nueva emergencia
 
         </a>
+        }
 
     </div>
 
     <!-- Mensajes -->
+    @if (TempData["ErrorValoracion"] is string errorValoracion)
+    {
+        <div class="alert alert-danger" role="alert">@errorValoracion</div>
+    }
 
     @if (TempData["Exito"] is string exito)
     {
@@ -46,145 +55,59 @@
         </div>
     }
 
-    <!-- Filtros -->
-
-    <div class="card shadow-sm mb-4">
-
-        <div class="card-body p-4">
-
-            <h5 class="mb-3">Consultar emergencias</h5>
-
-            <form asp-controller="Emergencias"
-                  asp-action="Index"
-                  method="get">
-
-                <div class="row g-3">
-
-                    <div class="col-12 col-md-6">
-
-                        <label for="paciente"
-                               class="form-label">
-                            Paciente
-                        </label>
-
-                        <input type="text"
-                               id="paciente"
-                               name="paciente"
-                               value="@Model.Paciente"
-                               maxlength="100"
-                               class="form-control"
-                               placeholder="Nombre o identificación" />
-
+    @if (Model.Dashboard is { } panel)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                    <h5 class="mb-0">Resumen de emergencias</h5>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a asp-action="Index" class="btn btn-sm @(panel.Fecha.HasValue ? "btn-outline-primary" : "btn-primary")">Todas</a>
+                        <a asp-action="Index" asp-route-fechaDashboard="@(DateTime.Today.ToString("yyyy-MM-dd"))"
+                           class="btn btn-sm @(panel.Fecha == DateTime.Today ? "btn-primary" : "btn-outline-primary")">Hoy</a>
+                        <form asp-action="Index" method="get" class="d-flex flex-wrap align-items-center gap-2 mb-0">
+                            <label for="fechaDashboard" class="visually-hidden">Fecha programada del resumen</label>
+                            <input type="date" id="fechaDashboard" name="fechaDashboard"
+                                   value="@(panel.Fecha?.ToString("yyyy-MM-dd"))"
+                                   max="9999-12-30" class="form-control form-control-sm w-auto" />
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Ver fecha</button>
+                        </form>
                     </div>
-
-                    <div class="col-12 col-md-6">
-
-                        <label asp-for="MedicoId"
-                               class="form-label">
-                            Médico
-                        </label>
-
-                        <select asp-for="MedicoId"
-                                class="form-select">
-
-                            <option value="">
-                                Todos los médicos
-                            </option>
-
-                            @foreach (var medico in Model.Medicos)
-                            {
-                                <option value="@medico.Id">
-                                    @medico.Texto
-                                </option>
-                            }
-
-                        </select>
-
-                    </div>
-
-                    <div class="col-12 col-md-4">
-
-                        <label for="desde"
-                               class="form-label">
-                            Fecha desde
-                        </label>
-
-                        <input type="date"
-                               id="desde"
-                               name="desde"
-                               value="@(Model.Desde?.ToString("yyyy-MM-dd"))"
-                               class="form-control" />
-
-                    </div>
-
-                    <div class="col-12 col-md-4">
-
-                        <label for="hasta"
-                               class="form-label">
-                            Fecha hasta
-                        </label>
-
-                        <input type="date"
-                               id="hasta"
-                               name="hasta"
-                               value="@(Model.Hasta?.ToString("yyyy-MM-dd"))"
-                               class="form-control" />
-
-                    </div>
-
-                    <div class="col-12 col-md-4">
-
-                        <label asp-for="Estado"
-                               class="form-label">
-                            Estado
-                        </label>
-
-                        <select asp-for="Estado"
-                                class="form-select">
-
-                            <option value="">
-                                Todos los estados
-                            </option>
-
-                            @foreach (var estado in CitasIndexViewModel.Estados)
-                            {
-                                <option value="@estado">
-                                    @CitasIndexViewModel.TextoEstado(estado)
-                                </option>
-                            }
-
-                        </select>
-
-                    </div>
-
                 </div>
-
-                <div class="d-flex justify-content-end
-                            gap-2 mt-4">
-
-                    <a asp-controller="Emergencias"
-                       asp-action="Index"
-                       class="btn btn-outline-secondary">
-
-                        Limpiar
-
-                    </a>
-
-                    <button type="submit"
-                            class="btn btn-primary"
-                            disabled>
-
-                        Buscar
-
-                    </button>
-
+                <div class="row row-cols-2 row-cols-lg-5 g-3 mb-4">
+                    <div class="col"><div class="border rounded h-100 p-3">
+                        <div class="small text-muted">@(panel.Fecha == DateTime.Today ? "Emergencias hoy" : "Total emergencias")</div><div class="fs-2 fw-bold">@panel.Total</div>
+                    </div></div>
+                    <div class="col"><div class="border rounded h-100 p-3">
+                        <div class="small text-muted">Críticas activas</div><div class="fs-2 fw-bold text-danger">@panel.CriticasActivas</div>
+                    </div></div>
+                    <div class="col"><div class="border rounded h-100 p-3">
+                        <div class="small text-muted">En espera</div><div class="fs-2 fw-bold text-warning">@panel.EnEspera</div>
+                    </div></div>
+                    <div class="col"><div class="border rounded h-100 p-3">
+                        <div class="small text-muted">Atendidas</div><div class="fs-2 fw-bold text-success">@panel.Atendidas</div>
+                    </div></div>
+                    <div class="col"><div class="border rounded h-100 p-3">
+                        <div class="small text-muted">Espera promedio</div>
+                        <div class="fs-2 fw-bold">@(panel.PromedioEsperaMin.HasValue ? $"{panel.PromedioEsperaMin.Value:0.#} min" : "—")</div>
+                    </div></div>
                 </div>
-
-            </form>
-
+                <h6 class="mb-3">Clasificación por triaje</h6>
+                @foreach (var nivel in panel.Clasificaciones)
+                {
+                    int porcentaje = panel.Total == 0 ? 0 : (int)Math.Round(100.0 * nivel.Total / panel.Total);
+                    <div class="d-flex align-items-center gap-3 mb-2">
+                        <span class="small" style="width: 100px; flex-shrink: 0;">@nivel.Nombre</span>
+                        <div class="progress flex-grow-1" style="height: 12px;" role="progressbar" aria-label="@nivel.Nombre" aria-valuenow="@porcentaje" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar" style="width: @(porcentaje)%; background-color: @nivel.Color;"></div>
+                        </div>
+                        <span class="fw-semibold text-end" style="min-width: 35px;">@nivel.Total</span>
+                    </div>
+                }
+                <p class="text-muted small mb-0 mt-3">@(panel.Fecha.HasValue ? $"Fecha programada: {panel.Fecha.Value:dd/MM/yyyy}." : "Todas las fechas programadas.") Críticas activas: triaje rojo en estado Programada, En espera o En atención. La espera promedio usa llegadas e inicios registrados. El listado inferior muestra todas las emergencias autorizadas.</p>
+            </div>
         </div>
-
-    </div>
+    }
 
     <!-- Listado -->
 
@@ -219,7 +142,9 @@
                             <th>Fecha</th>
                             <th>Hora</th>
                             <th>Motivo</th>
+                            <th>Triaje</th>
                             <th>Estado</th>
+                            @if (puedeValorar) { <th>Acciones</th> }
                         </tr>
 
                     </thead>
@@ -230,11 +155,10 @@
                         {
                             <tr>
 
-                                <td colspan="7"
+                                <td colspan="@(puedeValorar ? 9 : 8)"
                                     class="text-center text-muted py-4">
 
-                                    La consulta de emergencias
-                                    todavía no está habilitada.
+                                    @(string.IsNullOrWhiteSpace(Model.Error) ? "No hay emergencias registradas." : "No se pudo mostrar el listado. Revise el mensaje anterior.")
 
                                 </td>
 
@@ -261,6 +185,20 @@
                                     </td>
 
                                     <td>@emergencia.Motivo</td>
+                                    <td>
+                                        @{
+                                            string claseTriaje = emergencia.Triaje switch
+                                            {
+                                                "Rojo" => "bg-danger text-white",
+                                                "Naranja" => "text-dark",
+                                                "Amarillo" => "bg-warning text-dark",
+                                                "Verde" => "bg-success text-white",
+                                                "Azul" => "bg-primary text-white",
+                                                _ => "bg-secondary text-white"
+                                            };
+                                        }
+                                        <span class="badge @claseTriaje" style="@(emergencia.Triaje == "Naranja" ? "background-color:#FB923C" : "")">@(emergencia.Triaje ?? "Sin clasificar")</span>
+                                    </td>
 
                                     <td>
 
@@ -271,6 +209,10 @@
                                         </span>
 
                                     </td>
+                                    @if (puedeValorar)
+                                    {
+                                        <td><a class="btn btn-sm btn-outline-primary" asp-action="Valoracion" asp-route-id="@emergencia.CitaId">Valorar / consultar</a></td>
+                                    }
 
                                 </tr>
                             }
@@ -288,6 +230,26 @@
 
 </div>
 
+<style>
+    #modalRegistroEmergencia .modal-header { background: #39264e; color: #fff; border-bottom: 0; padding: .75rem 1rem; }
+    #modalRegistroEmergencia .modal-body { background: #fff; }
+    #formRegistroEmergencia .form-label { font-size: .875rem; font-weight: 600; margin-bottom: .25rem; }
+    #formRegistroEmergencia .form-text { font-size: .78rem; margin-top: .2rem; }
+    #formRegistroEmergencia .em-result { border: 1px solid #ded9e5; padding: .5rem .65rem; border-radius: 6px; background: #f7f5fa; color: #554b60; }
+    #formRegistroEmergencia .em-result-success { background: #eaf6ed; border-color: #b5dcc2; color: #155b35; }
+    #formRegistroEmergencia .em-result-danger { background: #fff0f0; border-color: #efc1c1; color: #97232d; }
+    #formRegistroEmergencia .em-actions { border-top: 1px solid #e1dce8; padding-top: .65rem; }
+    #formRegistroEmergencia .btn-primary { background: #39264e; border-color: #39264e; color: #fff; }
+    #formRegistroEmergencia .btn-primary:hover:not(:disabled) { background: #503568; border-color: #503568; }
+    #formRegistroEmergencia .btn-outline-primary { color: #39264e; border-color: #39264e; }
+    #formRegistroEmergencia .btn-outline-primary:hover:not(:disabled) { background: #39264e; color: #fff; }
+    #modalRegistroEmergencia .modal-dialog { --bs-modal-width: 920px; }
+    #formRegistroEmergencia .form-control, #formRegistroEmergencia .form-select { min-height: 40px; width: 100%; min-width: 0; }
+    #formRegistroEmergencia select { text-overflow: ellipsis; }
+    #formRegistroEmergencia #Emergencia_Motivo { min-height: 76px; resize: vertical; }
+    #formRegistroEmergencia [hidden] { display: none !important; }
+</style>
+
 <!-- Panel modal de registro -->
 
 <div class="modal fade"
@@ -298,7 +260,7 @@
      aria-labelledby="tituloModalEmergencia"
      aria-hidden="true">
 
-    <div class="modal-dialog modal-xl
+    <div class="modal-dialog modal-lg modal-fullscreen-sm-down
                 modal-dialog-centered
                 modal-dialog-scrollable">
 
@@ -314,14 +276,14 @@
                 </h5>
 
                 <button type="button"
-                        class="btn-close"
+                        class="btn-close btn-close-white"
                         data-bs-dismiss="modal"
                         aria-label="Cerrar">
                 </button>
 
             </div>
 
-            <div class="modal-body p-4"
+            <div class="modal-body p-3"
                  id="contenidoRegistroEmergencia">
             </div>
 
@@ -338,150 +300,995 @@
     <script>
 
                 // =============================================
-        // BUSCADOR DE PACIENTES
+        // DISPONIBILIDAD MÉDICA PARA EMERGENCIAS
         // =============================================
 
-        function inicializarBuscadorPacientes(contenedor) {
+        function inicializarDisponibilidadEmergencia(
+            contenedor,
+            signalPanel
+        ) {
 
-            const buscador =
-                contenedor.querySelector("#buscarPaciente");
-
-            const selector =
+            const paciente =
                 contenedor.querySelector("#Emergencia_PacienteId");
 
-            const botonLimpiar =
-                contenedor.querySelector("#btnLimpiarPaciente");
+            const medico =
+                contenedor.querySelector("#Emergencia_EmpleadoId");
+
+            const fecha =
+                contenedor.querySelector("#Emergencia_Fecha");
+
+            const hora =
+                contenedor.querySelector("#Emergencia_Hora");
 
             const mensaje =
-                contenedor.querySelector("#mensajeBusquedaPaciente");
+                contenedor.querySelector(
+                    "#mensajeDisponibilidadEmergencia"
+                );
 
-            if (!buscador || !selector ||
-                !botonLimpiar || !mensaje) {
+            if (!paciente || !medico ||
+                !fecha || !hora || !mensaje) {
 
                 return;
             }
 
-            // Conservar las opciones originales.
+            let consultaActual = null;
+            let horarios = [];
 
-            const opcionesOriginales =
-                Array.from(selector.options)
-                    .filter(opcion => opcion.value !== "0")
-                    .map(opcion => ({
-                        valor: opcion.value,
-                        texto: opcion.textContent.trim()
-                    }));
+            // =============================================
+            // 1. MOSTRAR MENSAJES
+            // =============================================
 
-            // Ignorar mayúsculas, minúsculas y tildes.
+            function mostrarMensaje(texto, estilo = "muted") {
 
-            function normalizar(texto) {
+                mensaje.textContent = texto;
 
-                return texto
-                    .normalize("NFD")
-                    .replace(/[\u0300-\u036f]/g, "")
-                    .toLowerCase()
-                    .trim();
+                mensaje.className =
+                    "form-text text-" + estilo;
 
             }
 
-            // Mostrar cantidad de pacientes encontrados.
+            // =============================================
+            // 2. REINICIAR SELECTOR DE HORAS
+            // =============================================
 
-            function mostrarResultados(cantidad) {
+            function reiniciarHoras(texto) {
 
-                mensaje.textContent =
-                    cantidad === 0
-                        ? "No se encontraron pacientes."
-                        : cantidad === 1
-                            ? "1 paciente encontrado."
-                            : cantidad + " pacientes encontrados.";
+                horarios = [];
 
-                mensaje.classList.toggle(
-                    "text-danger", cantidad === 0
+                hora.replaceChildren(
+                    new Option(texto, "")
                 );
 
-            }
+                hora.disabled = true;
 
-            // Filtrar por identificación, nombre o apellidos.
-
-            function filtrarPacientes() {
-
-                const busqueda =
-                    normalizar(buscador.value);
-
-                const palabras =
-                    busqueda.split(/\s+/).filter(Boolean);
-
-                const resultados =
-                    opcionesOriginales.filter(opcion => {
-
-                        const texto =
-                            normalizar(opcion.texto);
-
-                        return palabras.every(
-                            palabra => texto.includes(palabra)
-                        );
-
-                    });
-
-                // Limpiar la selección anterior.
-
-                selector.replaceChildren();
-
-                selector.add(
-                    new Option("Seleccione un paciente", "0")
-                );
-
-                resultados.forEach(opcion => {
-
-                    selector.add(
-                        new Option(opcion.texto, opcion.valor)
-                    );
-
-                });
-
-                selector.value = "0";
-
-                selector.dispatchEvent(
+                hora.dispatchEvent(
                     new Event("change", { bubbles: true })
                 );
 
-                mostrarResultados(resultados.length);
+            }
+
+            // =============================================
+            // 3. CONSULTAR DISPONIBILIDAD
+            // =============================================
+
+            async function consultarHorarios() {
+
+                consultaActual?.abort();
+
+                consultaActual = null;
+
+                reiniciarHoras(
+                    "Seleccione la hora"
+                );
+
+                if (Number(paciente.value) <= 0 ||
+                    Number(medico.value) <= 0 ||
+                    !fecha.value) {
+
+                    mostrarMensaje(
+                        "Seleccione los datos para consultar los horarios."
+                    );
+
+                    return;
+                }
+
+                if (!fecha.checkValidity()) {
+
+                    mostrarMensaje(
+                        "Seleccione una fecha válida.",
+                        "danger"
+                    );
+
+                    return;
+                }
+
+                if (signalPanel.aborted) {
+                    return;
+                }
+
+                const solicitud = new AbortController();
+
+                consultaActual = solicitud;
+
+                reiniciarHoras("Consultando horarios...");
+
+                mostrarMensaje(
+                    "Consultando disponibilidad médica..."
+                );
+
+                try {
+
+                    const parametros = new URLSearchParams({
+
+                        empleadoId: medico.value,
+
+                        pacienteId: paciente.value,
+
+                        fecha: fecha.value
+
+                    });
+
+                    const url =
+                        '@Url.Action("HorasDisponibles", "Emergencias")'
+                        + "?"
+                        + parametros.toString();
+
+                    const respuesta = await fetch(url, {
+
+                        method: "GET",
+
+                        cache: "no-store",
+
+                        credentials: "same-origin",
+
+                        signal: solicitud.signal
+
+                    });
+
+                    if (!respuesta.ok ||
+                        respuesta.redirected) {
+
+                        throw new Error(
+                            "No fue posible consultar los horarios."
+                        );
+
+                    }
+
+                    const datos = await respuesta.json();
+
+                    if (solicitud.signal.aborted ||
+                        signalPanel.aborted ||
+                        consultaActual !== solicitud) {
+
+                        return;
+                    }
+
+                    horarios = Array.isArray(datos.horas)
+                        ? datos.horas
+                        : [];
+
+                    hora.replaceChildren(
+                        new Option("Seleccione la hora", "")
+                    );
+
+                    // =====================================
+                    // 4. CLASIFICAR LOS HORARIOS
+                    // =====================================
+
+                    horarios.forEach(item => {
+
+                        let texto = item.hora;
+
+                        switch (item.estado) {
+
+                            case "Libre":
+
+                                texto += " - Libre";
+
+                                break;
+
+                            case "RequiereReagendamiento":
+
+                                texto +=
+                                    " - Requiere reagendamiento";
+
+                                break;
+
+                            default:
+
+                                texto += " - Bloqueada";
+
+                                break;
+
+                        }
+
+                        const opcion =
+                            new Option(texto, item.hora);
+
+                        opcion.disabled =
+                            item.puedeSeleccionar !== true;
+
+                        hora.add(opcion);
+
+                    });
+
+                    const disponibles = horarios.filter(
+                        item => item.puedeSeleccionar === true
+                    );
+
+                    hora.disabled =
+                        disponibles.length === 0;
+
+                    if (disponibles.length === 0) {
+
+                        mostrarMensaje(
+
+                            datos.mensaje ||
+                            "No existen horarios seleccionables.",
+
+                            "danger"
+
+                        );
+
+                    } else {
+
+                        mostrarMensaje(
+
+                            disponibles.length +
+                            " horario(s) seleccionable(s)."
+
+                        );
+
+                    }
+
+                } catch (error) {
+
+                    if (error.name === "AbortError" ||
+                        signalPanel.aborted ||
+                        consultaActual !== solicitud) {
+
+                        return;
+                    }
+
+                    reiniciarHoras(
+                        "No fue posible cargar los horarios"
+                    );
+
+                    mostrarMensaje(
+
+                        "Error al consultar la disponibilidad médica.",
+
+                        "danger"
+
+                    );
+
+                }
 
             }
 
-            // Buscar automáticamente mientras se escribe.
+            // =============================================
+            // 5. INFORMAR SOBRE LA HORA SELECCIONADA
+            // =============================================
 
-            buscador.addEventListener(
-                "input", filtrarPacientes
-            );
+            hora.addEventListener("change", () => {
 
-            // Evitar enviar el formulario al presionar Enter.
+                const seleccion = horarios.find(
+                    item => item.hora === hora.value
+                );
 
-            buscador.addEventListener("keydown", evento => {
+                if (!seleccion) {
+                    return;
+                }
 
-                if (evento.key === "Enter") {
+                if (seleccion.estado === "Libre") {
 
-                    evento.preventDefault();
+                    mostrarMensaje(
+
+                        "Horario disponible.",
+
+                        "success"
+
+                    );
+
+                } else if (
+                    seleccion.estado === "RequiereReagendamiento"
+                ) {
+
+                    mostrarMensaje(
+
+                        seleccion.mensaje +
+                        " Debe comprobarse el nuevo horario de las citas afectadas.",
+
+                        "warning"
+
+                    );
+
+                } else {
+
+                    mostrarMensaje(
+
+                        seleccion.mensaje,
+
+                        "danger"
+
+                    );
 
                 }
 
             });
 
-            // Restaurar todos los pacientes.
+            // =============================================
+            // 6. CONSULTAR AUTOMÁTICAMENTE
+            // =============================================
 
-            botonLimpiar.addEventListener("click", () => {
+            paciente.addEventListener(
+                "change", consultarHorarios
+            );
 
-                buscador.value = "";
+            medico.addEventListener(
+                "change", consultarHorarios
+            );
 
-                filtrarPacientes();
+            fecha.addEventListener(
+                "change", consultarHorarios
+            );
 
-                buscador.focus();
+            // Cancelar consultas al cerrar el panel.
 
-            });
+            signalPanel.addEventListener("abort", () => {
 
-            // Mostrar cantidad inicial de pacientes.
+                consultaActual?.abort();
 
-            mostrarResultados(opcionesOriginales.length);
+            }, { once: true });
 
+            consultarHorarios();
+
+        }
+
+                // =============================================
+        // CONSULTAR CONFLICTOS DE EMERGENCIAS
+        // =============================================
+
+        function inicializarConflictosEmergencia(
+            contenedor,
+            signalPanel
+        ) {
+
+            const paciente = contenedor.querySelector(
+                "#Emergencia_PacienteId");
+
+            const medico = contenedor.querySelector(
+                "#Emergencia_EmpleadoId");
+
+            const fecha = contenedor.querySelector(
+                "#Emergencia_Fecha");
+
+            const hora = contenedor.querySelector(
+                "#Emergencia_Hora");
+
+            const planConfirmado = contenedor.querySelector(
+                "#Emergencia_PlanConfirmado");
+
+            const botonConsultar = contenedor.querySelector(
+                "#btnConsultarConflictos");
+
+            const botonRegistrar = contenedor.querySelector(
+                "#btnRegistrarEmergencia");
+
+            const mensaje = contenedor.querySelector(
+                "#mensajeConflictosEmergencia");
+
+            const contenedorTabla = contenedor.querySelector(
+                "#contenedorCitasAfectadas");
+
+            const tabla = contenedor.querySelector(
+                "#tablaCitasAfectadas");
+
+            if (!paciente || !medico || !fecha || !hora ||
+                !botonConsultar || !botonRegistrar ||
+                !planConfirmado || !mensaje || !contenedorTabla || !tabla) {
+
+                if (botonConsultar) botonConsultar.disabled = true;
+                if (botonRegistrar) botonRegistrar.disabled = true;
+                if (planConfirmado) planConfirmado.value = "";
+
+                return;
+            }
+
+            let consultaActual = null;
+            const formulario = botonRegistrar.form;
+            const motivo = contenedor.querySelector("#Emergencia_Motivo");
+            if (!formulario || !motivo) return;
+            const tocados = new Set();
+            const porId = id => contenedor.querySelector("#" + id);
+            const estadoRegistro = porId("emEstadoRegistro");
+            function datosCapturados() {
+                return JSON.stringify([paciente.value, medico.value, fecha.value, hora.value, motivo.value]);
+            }
+            const enlaceValoracion = porId("emIrValoracion");
+            const controlesValidacion = [
+                [paciente, "emErrorPaciente", () => Number(paciente.value) > 0 && !paciente.selectedOptions[0]?.disabled ? "" : "Seleccione un paciente."],
+                [medico, "emErrorMedico", () => Number(medico.value) > 0 && !medico.selectedOptions[0]?.disabled ? "" : "Seleccione un médico."],
+                [fecha, "emErrorFecha", () => !fecha.value ? "Indique la fecha." : !fecha.checkValidity() ? "Seleccione una fecha desde hoy y hasta 365 días." : ""],
+                [hora, "emErrorHora", () => !hora.disabled && hora.value && hora.selectedOptions[0] && !hora.selectedOptions[0].disabled ? "" : "Seleccione un horario disponible."],
+                [motivo, "emErrorMotivo", () => motivo.value.trim().length < 5 ? "Escriba al menos 5 caracteres, sin contar espacios al inicio y al final." : motivo.value.trim().length > 300 ? "El motivo no puede superar 300 caracteres." : ""]
+            ];
+
+
+            function motivoValido() {
+                return motivo.value.trim().length >= 5 && motivo.value.trim().length <= 300;
+            }
+
+            function tokenVigente() {
+                return /^[A-Fa-f0-9]{64}$/.test(planConfirmado.value);
+            }
+
+            function actualizarFormulario(mostrarTodos = false) {
+                if (signalPanel.aborted || formulario.dataset.registrando === "true" || formulario.dataset.registroExitoso === "true") return;
+                for (const [campo, id, validar] of controlesValidacion) {
+                    const error = validar();
+                    const mostrar = !campo.disabled && (mostrarTodos || tocados.has(campo));
+                    campo.classList.toggle("is-invalid", mostrar && !!error);
+                    if (mostrar && error) campo.setAttribute("aria-invalid", "true");
+                    else campo.removeAttribute("aria-invalid");
+                    const aviso = porId(id);
+                    if (aviso) aviso.textContent = mostrar ? error : "";
+                }
+                const contador = porId("emContadorMotivo");
+                if (contador) contador.textContent = `${motivo.value.length} / 300`;
+                const agendaValida = datosValidos();
+                const motivoCorrecto = motivoValido();
+                const propuesta = agendaValida && tokenVigente();
+                botonConsultar.disabled = !agendaValida || !!consultaActual;
+                botonRegistrar.disabled = !agendaValida || !motivoCorrecto || !!consultaActual;
+                botonRegistrar.textContent = propuesta && !contenedorTabla.hidden ? "Confirmar y registrar" : "Registrar emergencia";
+                if (estadoRegistro) estadoRegistro.textContent = consultaActual ? "Consultando conflictos..." : !agendaValida ? "Complete los datos." : !motivoCorrecto ? "Complete el motivo." : propuesta && !contenedorTabla.hidden ? "Revise los reagendamientos." : "Listo para registrar.";
+            }
+
+            for (const [campo] of controlesValidacion) {
+                campo.addEventListener("blur", () => { tocados.add(campo); actualizarFormulario(); });
+                campo.addEventListener("change", () => { tocados.add(campo); actualizarFormulario(); });
+            }
+            motivo.addEventListener("input", () => { tocados.add(motivo); actualizarFormulario(); });
+
+            // =============================================
+            // 1. VALIDAR DATOS SELECCIONADOS
+            // =============================================
+
+            function datosValidos() {
+
+                const opcion = hora.selectedOptions[0];
+
+                return Number(paciente.value) > 0 &&
+                    Number(medico.value) > 0 &&
+                    fecha.value !== "" &&
+                    fecha.checkValidity() &&
+                    hora.value !== "" &&
+                    !hora.disabled &&
+                    opcion &&
+                    !opcion.disabled;
+            }
+
+            // =============================================
+            // 2. MOSTRAR MENSAJES
+            // =============================================
+
+            function mostrarMensaje(texto, estilo) {
+
+                mensaje.textContent = texto;
+
+                mensaje.className = "em-result em-result-" + estilo + " small mb-2";
+            }
+
+            // =============================================
+            // 3. LIMPIAR RESULTADOS ANTERIORES
+            // =============================================
+
+            function reiniciarConflictos() {
+
+                consultaActual?.abort();
+
+                consultaActual = null;
+
+                planConfirmado.value = "";
+
+                tabla.replaceChildren();
+
+                contenedorTabla.hidden = true;
+
+                botonRegistrar.disabled = true;
+
+                botonConsultar.disabled =
+                    !datosValidos();
+
+                mostrarMensaje(
+                    "Al registrar se verificará la disponibilidad del horario.",
+                    "muted"
+                );
+                actualizarFormulario();
+            }
+
+            // =============================================
+            // 4. FORMATEAR FECHAS
+            // =============================================
+
+            function formatearFecha(valor) {
+
+                if (!valor)
+                    return "Pendiente";
+
+                const partes = valor.split("T");
+
+                const fechaPartes = partes[0].split("-");
+
+                if (fechaPartes.length !== 3 ||
+                    !partes[1]) {
+
+                    return valor;
+                }
+
+                return fechaPartes[2] + "/" +
+                    fechaPartes[1] + "/" +
+                    fechaPartes[0] + " " +
+                    partes[1].substring(0, 5);
+            }
+
+            // =============================================
+            // 5. MOSTRAR CITAS AFECTADAS
+            // =============================================
+
+            function mostrarCitasAfectadas(citas, registradas = false) {
+
+                tabla.replaceChildren();
+
+                citas.forEach(cita => {
+
+                    const fila = document.createElement("tr");
+
+                    let tipo = cita.tipoCita;
+
+                    if (tipo === "Revision")
+                        tipo = "Revisión";
+
+                    const valores = [
+
+                        cita.citaId,
+
+                        cita.paciente,
+
+                        tipo,
+
+                        formatearFecha(cita.fechaHoraAnterior),
+
+                        formatearFecha(cita.fechaHoraNueva)
+
+                    ];
+
+                    valores.forEach(valor => {
+
+                        const celda =
+                            document.createElement("td");
+
+                        celda.textContent = valor ?? "";
+
+                        fila.appendChild(celda);
+
+                    });
+
+                    const celdaEstado =
+                        document.createElement("td");
+
+                    const estado =
+                        document.createElement("span");
+
+                    estado.className = registradas || cita.puedeReagendar
+                        ? "badge bg-success"
+                        : "badge bg-danger";
+
+                    estado.textContent = registradas ? "Reagendada" : cita.puedeReagendar ? "Puede reagendarse" : "No disponible";
+
+                    celdaEstado.appendChild(estado);
+
+                    if (cita.mensaje && !registradas) {
+
+                        const detalle =
+                            document.createElement("div");
+
+                        detalle.className =
+                            "small text-muted";
+
+                        detalle.textContent =
+                            cita.mensaje;
+
+                        celdaEstado.appendChild(detalle);
+                    }
+
+                    fila.appendChild(celdaEstado);
+
+                    tabla.appendChild(fila);
+
+                });
+
+                contenedorTabla.hidden =
+                    citas.length === 0;
+            }
+
+            // =============================================
+            // 6. CONSULTAR CONFLICTOS
+            // =============================================
+
+            async function consultarConflictos() {
+
+                reiniciarConflictos();
+
+                if (!datosValidos() ||
+                    signalPanel.aborted) {
+
+                    return;
+                }
+
+                const solicitud = new AbortController();
+
+                consultaActual = solicitud;
+
+                botonConsultar.disabled = true;
+
+                botonRegistrar.disabled = true;
+
+                mostrarMensaje(
+                    "Consultando citas afectadas...",
+                    "muted"
+                );
+                actualizarFormulario();
+
+                try {
+
+                    const parametros = new URLSearchParams({
+
+                        pacienteId: paciente.value,
+
+                        empleadoId: medico.value,
+
+                        fecha: fecha.value,
+
+                        hora: hora.value
+
+                    });
+
+                    const url =
+                        '@Url.Action("ConsultarConflictos", "Emergencias")'
+                        + "?"
+                        + parametros.toString();
+
+                    const respuesta = await fetch(url, {
+
+                        method: "GET",
+
+                        cache: "no-store",
+
+                        credentials: "same-origin",
+
+                        signal: solicitud.signal
+
+                    });
+
+                    if (!respuesta.ok ||
+                        respuesta.redirected) {
+
+                        throw new Error(
+                            "No fue posible consultar los conflictos."
+                        );
+                    }
+
+                    const datos = await respuesta.json();
+
+                    if (solicitud.signal.aborted ||
+                        signalPanel.aborted ||
+                        consultaActual !== solicitud) {
+
+                        return;
+                    }
+
+                    const citas = Array.isArray(
+                        datos.citasAfectadas
+                    )
+                        ? datos.citasAfectadas
+                        : [];
+
+                    mostrarCitasAfectadas(citas);
+
+                    // Conservar únicamente una propuesta válida del servidor.
+                    const tokenValido =
+                        datos.puedeRegistrar === true &&
+                        typeof datos.tokenPlan === "string" &&
+                        /^[A-Fa-f0-9]{64}$/.test(datos.tokenPlan);
+
+                    planConfirmado.value = tokenValido
+                        ? datos.tokenPlan
+                        : "";
+
+                    if (datos.puedeRegistrar === true && !tokenValido) {
+                        mostrarMensaje(
+                            "No se recibió un identificador válido. Consulte nuevamente los conflictos.",
+                            "danger"
+                        );
+                        return;
+                    }
+
+                    mostrarMensaje(
+
+                        datos.mensaje ||
+                        "Consulta completada.",
+
+                        datos.puedeRegistrar === true
+                            ? "success"
+                            : "danger"
+
+                    );
+
+                    actualizarFormulario();
+                    return tokenValido ? { requiereConfirmacion: citas.length > 0 } : null;
+
+                } catch (error) {
+
+                    if (error.name === "AbortError" ||
+                        signalPanel.aborted ||
+                        consultaActual !== solicitud) {
+
+                        return;
+                    }
+
+                    planConfirmado.value = "";
+                    tabla.replaceChildren();
+                    contenedorTabla.hidden = true;
+                    botonRegistrar.disabled = true;
+
+                    mostrarMensaje(
+                        "No fue posible consultar las citas afectadas.",
+                        "danger"
+                    );
+
+                } finally {
+
+                    if (consultaActual === solicitud &&
+                        !signalPanel.aborted) {
+
+                        consultaActual = null;
+
+                        actualizarFormulario();
+                    }
+                }
+            }
+
+            // =============================================
+            // REGISTRAR EMERGENCIA
+            // =============================================
+
+            async function registrarEmergencia(evento) {
+
+                evento.preventDefault();
+
+                const formulario = botonRegistrar.form;
+
+                const plan = contenedor.querySelector(
+                    "#Emergencia_PlanConfirmado"
+                );
+
+                if (!formulario ||
+                    !plan ||
+                    botonRegistrar.disabled ||
+                    signalPanel.aborted) {
+
+                    return;
+                }
+
+                if (formulario.dataset.registrando === "true" ||
+                    formulario.dataset.registroExitoso === "true" || consultaActual) return;
+
+                actualizarFormulario(true);
+                if (!datosValidos() || !motivoValido() || !formulario.reportValidity()) {
+                    if (!motivoValido()) motivo.focus();
+                    return;
+                }
+
+                // Si no se consultó manualmente, hacerlo al pulsar Registrar.
+                // Ante citas afectadas, exigir una segunda confirmación explícita.
+                if (!tokenVigente()) {
+                    const seleccion = datosCapturados();
+                    const propuesta = await consultarConflictos();
+                    if (!propuesta || signalPanel.aborted || !tokenVigente() ||
+                        seleccion !== datosCapturados()) return;
+                    if (propuesta.requiereConfirmacion) {
+                        mostrarMensaje("Revise las citas afectadas y presione Confirmar y registrar.", "success");
+                        mensaje.focus({ preventScroll: false });
+                        return;
+                    }
+                }
+                if (!datosValidos() || !motivoValido() || !tokenVigente() ||
+                    signalPanel.aborted || consultaActual || formulario.dataset.registrando === "true" ||
+                    formulario.dataset.registroExitoso === "true") return;
+
+                // Preparar los datos antes de bloquear
+                // los campos del formulario.
+
+                const datosFormulario =
+                    new FormData(formulario);
+
+                const controles = Array.from(
+                    formulario.querySelectorAll(
+                        "input, select, textarea, button"
+                    )
+                ).map(control => ({
+                    elemento: control,
+                    deshabilitado: control.disabled
+                }));
+
+                formulario.dataset.registrando = "true";
+                if (estadoRegistro) estadoRegistro.textContent = "Guardando. No cierre esta ventana.";
+
+                controles.forEach(control => {
+                    control.elemento.disabled = true;
+                });
+
+                mostrarMensaje(
+                    "Registrando emergencia...",
+                    "muted"
+                );
+
+                let registroExitoso = false;
+                let mensajeError = "";
+
+                try {
+
+                    const respuesta = await fetch(
+                        formulario.action,
+                        {
+                            method: "POST",
+
+                            body: datosFormulario,
+
+                            credentials: "same-origin",
+
+                            headers: {
+                                "Accept": "application/json"
+                            }
+                        }
+                    );
+
+                    if (respuesta.redirected) {
+
+                        throw new Error(
+                            "La sesión pudo haber expirado. " +
+                            "Verifique el estado del registro."
+                        );
+                    }
+
+                    const tipoContenido = respuesta.headers.get("content-type") || "";
+                    if (!tipoContenido.includes("application/json"))
+                        throw new Error(respuesta.status === 403 ? "No tiene permiso para registrar." : "No se recibió una confirmación válida del servidor.");
+                    const datos = await respuesta.json();
+
+                    if (!respuesta.ok ||
+                        datos.exito !== true) {
+
+                        const errores = Array.isArray(
+                            datos.errores
+                        )
+                            ? datos.errores.join(" ")
+                            : "";
+
+                        throw new Error(
+                            (datos.mensaje ||
+                            "No fue posible registrar la emergencia.")
+                            + " " + errores
+                        );
+                    }
+
+                    registroExitoso = true;
+                    formulario.dataset.registroExitoso = "true";
+
+                    plan.value = "";
+
+                    mostrarMensaje(
+                        `Emergencia #${datos.citaId} registrada correctamente. ` +
+                        `Citas reagendadas: ${datos.totalReagendamientos}. ` +
+                        `Notificaciones generadas: ${datos.totalNotificaciones}.`,
+                        "success"
+                    );
+
+                    if (Array.isArray(datos.citasReagendadas)) mostrarCitasAfectadas(datos.citasReagendadas, true);
+                    botonRegistrar.textContent = "Emergencia registrada";
+                    if (estadoRegistro) estadoRegistro.textContent = "Registro confirmado. Puede cerrar el formulario.";
+                    if (enlaceValoracion && Number.isInteger(datos.citaId) && datos.citaId > 0) {
+                        enlaceValoracion.href = '@Url.Action("Valoracion", "Emergencias")' + "?id=" + encodeURIComponent(datos.citaId);
+                        enlaceValoracion.hidden = false;
+                    }
+                    mensaje.focus({ preventScroll: false });
+
+                } catch (error) {
+
+                    mensajeError =
+                        error.message ||
+                        "No fue posible confirmar el registro.";
+
+                } finally {
+
+                    delete formulario.dataset.registrando;
+
+                    if (!registroExitoso &&
+                        !signalPanel.aborted) {
+
+                        controles.forEach(control => {
+
+                            control.elemento.disabled =
+                                control.deshabilitado;
+
+                        });
+
+                        reiniciarConflictos();
+
+                        mostrarMensaje(
+                            mensajeError +
+                            " Verifique el estado del registro antes de reintentar.",
+                            "danger"
+                        );
+                    }
+                }
+            }
+
+            // =============================================
+            // 7. EVENTOS DEL FORMULARIO
+            // =============================================
+
+            botonConsultar.addEventListener(
+                "click",
+                consultarConflictos
+            );
+
+            const formularioRegistro = botonRegistrar.form;
+
+            if (formularioRegistro) {
+
+                formularioRegistro.addEventListener(
+                    "submit",
+                    registrarEmergencia
+                );
+
+            }
+
+            paciente.addEventListener(
+                "change",
+                reiniciarConflictos
+            );
+
+            medico.addEventListener(
+                "change",
+                reiniciarConflictos
+            );
+
+            fecha.addEventListener(
+                "change",
+                reiniciarConflictos
+            );
+
+            hora.addEventListener(
+                "change",
+                reiniciarConflictos
+            );
+
+            // Cancelar consultas al cerrar el panel.
+
+            signalPanel.addEventListener("abort", () => {
+
+                consultaActual?.abort();
+                consultaActual = null;
+                planConfirmado.value = "";
+                botonConsultar.disabled = true;
+                botonRegistrar.disabled = true;
+
+            }, { once: true });
+
+            reiniciarConflictos();
         }
 
         document.addEventListener("DOMContentLoaded", function () {
@@ -499,7 +1306,7 @@
             const contenido =
                 document.getElementById("contenidoRegistroEmergencia");
 
-            if (!window.bootstrap || !window.bootstrap.Modal) {
+            if (!boton || !elementoModal || !contenido || !window.bootstrap || !window.bootstrap.Modal) {
                 return;
             }
 
@@ -586,7 +1393,15 @@
                     contenido.innerHTML = html;
 
 
-                    inicializarBuscadorPacientes(contenido);
+                    inicializarDisponibilidadEmergencia(
+                          contenido,
+                          solicitud.signal
+                    );
+
+                    inicializarConflictosEmergencia(
+                            contenido,
+                            solicitud.signal
+                        );
 
                     // Reactivar validaciones del formulario.
 
@@ -631,7 +1446,18 @@
 
             elementoModal.addEventListener(
                 "hide.bs.modal",
-                function () {
+                function (evento) {
+
+                    const formulario =
+                        contenido.querySelector("form");
+
+                    if (formulario &&
+                        formulario.dataset.registrando === "true") {
+
+                        evento.preventDefault();
+
+                        return;
+                    }
 
                     solicitudActual?.abort();
 
@@ -650,8 +1476,13 @@
 
                     panelAbierto = false;
 
+                    const registroExitoso = contenido.querySelector("form")?.dataset.registroExitoso === "true";
                     contenido.innerHTML = "";
 
+                    if (registroExitoso) {
+                        window.location.reload();
+                        return;
+                    }
                     boton.focus();
 
                 }
