@@ -1,0 +1,54 @@
+﻿@model HojaEmergenciaViewModel
+@{
+    Layout = null;
+    var e = Model.Emergencia;
+    var f = e.Formulario;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hoja de emergencia #@f.CitaId</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; color: #202020; background: #f3f6f5; margin: 0; font-size: 13px; line-height: 1.5; }
+        main { background: white; width: min(900px, 100%); margin: 24px auto; padding: 32px; border: 1px solid #ddd; }
+        header { border-bottom: 3px solid #39264e; padding-bottom: 12px; margin-bottom: 20px; }
+        h1 { font-size: 24px; color: #39264e; margin: 0; } h2 { font-size: 19px; margin: 4px 0; }
+        h3 { font-size: 14px; margin: 18px 0 5px; border-bottom: 1px solid #ddd; }
+        .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .dato strong { display: block; } .valor { white-space: pre-wrap; overflow-wrap: anywhere; }
+        .aviso { border: 1px solid #777; padding: 10px; margin: 16px 0; }
+        .acciones { display: flex; gap: 12px; justify-content: flex-end; padding: 12px 0; }
+        .acciones a, button { background: #39264e; color: white; border: 0; padding: 10px 14px; border-radius: 4px; font: inherit; text-decoration: none; cursor: pointer; }
+        footer { border-top: 1px solid #bbb; margin-top: 28px; padding-top: 10px; font-size: 11px; }
+        @@page { size: A4; margin: 18mm; }
+        @@media print { body { background: white; } main { width: auto; margin: 0; border: none; padding: 0; } .acciones { display: none; } h3 { break-after: avoid; } }
+        @@media screen and (max-width: 600px) { main { padding: 16px; margin: 0; } .datos { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<main>
+    <div class="acciones"><a asp-action="Valoracion" asp-route-id="@f.CitaId">Volver</a><button type="button" onclick="window.print()">Imprimir / Guardar PDF</button></div>
+    <header><h1>Hospinomenal</h1><h2>Hoja de emergencia #@f.CitaId</h2><div>Documento clínico confidencial · Fecha de emisión: @Model.FechaEmision.ToString("dd/MM/yyyy HH:mm")</div></header>
+    <div class="datos">
+        <div class="dato"><strong>Paciente</strong>@e.Paciente</div>
+        <div class="dato"><strong>Médico responsable</strong>@e.Medico</div>
+        <div class="dato"><strong>Fecha programada</strong>@e.FechaHora.ToString("dd/MM/yyyy HH:mm")</div>
+        <div class="dato"><strong>Estado</strong>@CitasIndexViewModel.TextoEstado(e.Estado)</div>
+        <div class="dato"><strong>Triaje</strong>@(f.Triaje ?? "Sin clasificar")</div>
+        <div class="dato"><strong>Llegada</strong>@(Model.HoraLlegada?.ToString("dd/MM/yyyy HH:mm") ?? "No registrada")</div>
+        <div class="dato"><strong>Inicio de atención</strong>@(Model.HoraInicio?.ToString("dd/MM/yyyy HH:mm") ?? "No registrado")</div>
+        <div class="dato"><strong>Fin de atención</strong>@(Model.HoraFin?.ToString("dd/MM/yyyy HH:mm") ?? "No registrado")</div>
+    </div>
+    <h3>Motivo</h3><div class="valor">@e.Motivo</div>
+    <h3>Diagnóstico preliminar</h3><div class="valor">@(f.DiagnosticoPreliminar ?? "No registrado")</div>
+    <h3>Diagnóstico definitivo</h3><div class="valor">@(Model.Diagnostico ?? "No registrado")</div>
+    <h3>Tratamiento de emergencia</h3><div class="valor">@(f.TratamientoEmergencia ?? "No registrado")</div>
+    <h3>Observaciones</h3><div class="valor">@(Model.Observaciones ?? "No registradas")</div>
+    @if (e.Estado != "Atendida") { <p class="aviso">Atención no finalizada. La información puede ser preliminar.</p> }
+    <footer>Resumen de los datos registrados al momento de la consulta. No constituye una receta ni una firma médica digital.</footer>
+</main>
+</body>
+</html>
