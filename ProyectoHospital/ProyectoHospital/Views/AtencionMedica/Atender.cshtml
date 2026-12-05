@@ -162,11 +162,10 @@
                asp-route-id="@cita.CitaId"
                class="btn btn-outline-primary">
 
-                Consultar expediente clínico
+            Consultar expediente clínico
 
-            </a>
+        </a>
         }
-
         @if (cita.Estado == "Atendida" &&
              cita.RequiereControl &&
              !cita.TieneSeguimientoActivo)
@@ -413,9 +412,8 @@
             </p>
 
             <p>
-                La llegada debe registrarse como máximo
-                15 minutos antes de la hora programada.
-                No se permiten llegadas tardías.
+                La llegada debe registrarse antes de que la cita
+                sea marcada como inasistencia por el sistema.
             </p>
 
             <p class="mb-0">
@@ -425,7 +423,7 @@
 
         </div>
     }
-    }
+
     <!-- CONSULTA FINALIZADA -->
     @if (cita.Estado == "Atendida")
     {

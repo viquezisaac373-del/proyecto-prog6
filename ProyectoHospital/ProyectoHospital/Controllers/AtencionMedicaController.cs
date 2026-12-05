@@ -340,6 +340,140 @@ namespace ProyectoHospital.Controllers
             }
         }
 
+        // BUSCADOR DE EXPEDIENTES CLINICOS.
+
+        [HttpGet]
+        public IActionResult BuscarExpediente()
+        {
+            return View(new BuscarExpedienteViewModel());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> BuscarExpediente(
+            [Bind("TipoBusqueda,Buscar")]
+    BuscarExpedienteViewModel modelo)
+        {
+            int? usuarioId = ObtenerUsuarioId();
+
+            if (!usuarioId.HasValue)
+                return Forbid();
+
+            modelo.BusquedaRealizada = true;
+            modelo.Resultados = new();
+
+            if (string.IsNullOrWhiteSpace(modelo.Buscar))
+            {
+                ModelState.AddModelError(
+                    nameof(modelo.Buscar),
+                    "Debe ingresar un valor para buscar.");
+            }
+
+            if (!ModelState.IsValid)
+                return View(modelo);
+
+            try
+            {
+                modelo.Resultados =
+                    await _atencion.BuscarExpedientesAsync(
+                        modelo.TipoBusqueda,
+                        modelo.Buscar!.Trim(),
+                        usuarioId.Value);
+
+                return View(modelo);
+            }
+            catch (SqlException ex)
+            {
+                RegistrarError(
+                    "BUSCAR_EXPEDIENTES_CLINICOS",
+                    ex);
+
+                if (EsErrorAutorizacion(ex.Number) ||
+                    ex.Number == 53093 ||
+                    ex.Number == 54810)
+                {
+                    return Forbid();
+                }
+
+                ModelState.AddModelError(
+                    string.Empty,
+                    ex.Number is >= 54811 and <= 54813
+                        ? ex.Message
+                        : "No fue posible buscar los expedientes.");
+
+                return View(modelo);
+            }
+            catch (Exception ex)
+            {
+                RegistrarError(
+                    "BUSCAR_EXPEDIENTES_CLINICOS",
+                    ex);
+
+                ModelState.AddModelError(
+                    string.Empty,
+                    "No fue posible buscar los expedientes.");
+
+                return View(modelo);
+            }
+        }
+
+
+        // CONSULTAR EXPEDIENTE DIRECTAMENTE POR PACIENTE.
+
+        [HttpGet]
+        public async Task<IActionResult> ExpedientePorPaciente(
+            int id)
+        {
+            int? usuarioId = ObtenerUsuarioId();
+
+            if (!usuarioId.HasValue)
+                return Forbid();
+
+            if (id <= 0)
+                return BadRequest();
+
+            try
+            {
+                var expediente =
+                    await _atencion.ConsultarExpedienteAsync(
+                        citaId: null,
+                        usuarioId: usuarioId.Value,
+                        pacienteId: id);
+
+                return View("Expediente", expediente);
+            }
+            catch (SqlException ex)
+            {
+                RegistrarError(
+                    "CONSULTAR_EXPEDIENTE_CLINICO",
+                    ex);
+
+                if (EsErrorAutorizacion(ex.Number) ||
+                    ex.Number == 53093)
+                {
+                    return Forbid();
+                }
+
+                TempData["Error"] =
+                    ObtenerMensajeSeguro(ex);
+
+                return RedirectToAction(
+                    nameof(BuscarExpediente));
+            }
+            catch (Exception ex)
+            {
+                RegistrarError(
+                    "CONSULTAR_EXPEDIENTE_CLINICO",
+                    ex);
+
+                TempData["Error"] =
+                    "No fue posible consultar el expediente clínico.";
+
+                return RedirectToAction(
+                    nameof(BuscarExpediente));
+            }
+        }
+
         // =================================================
         // 9. ABRIR FORMULARIO DE SEGUIMIENTO
         // =================================================
