@@ -161,7 +161,7 @@ namespace ProyectoHospital.Models.ViewModels
 
     public class ExpedienteClinicoViewModel
     {
-        public int CitaId { get; set; }
+        public int? CitaId { get; set; }
 
         public ExpedientePaciente? Paciente { get; set; }
 
