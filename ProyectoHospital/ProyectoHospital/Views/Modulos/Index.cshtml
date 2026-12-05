@@ -8,7 +8,7 @@
     bool esCliente = User.IsInRole("Cliente");
 
     bool accesoCitas = esAdmin || esMedico || esSecretaria || esRecepcion;
-    bool accesoEmergencias = esAdmin || esSecretaria || esRecepcion;
+    bool accesoEmergencias = esAdmin || esMedico || esSecretaria || esRecepcion;
     bool accesoClinico = esAdmin || esMedico || esSecretaria;
     bool accesoNotificaciones = !esAdmin &&
         (esMedico || esSecretaria || esRecepcion || esCliente);
@@ -61,7 +61,11 @@
             <div class="col-md-4">
                 <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
                     <h2 class="h5">Emergencias</h2>
-                    <p>Registrar emergencias médicas, gestionar citas prioritarias y reagendar las citas afectadas.</p>
+                    <p>
+                        @(esMedico && !esAdmin && !esSecretaria && !esRecepcion
+                            ? "Consultar sus emergencias y registrar la valoración clínica."
+                            : "Registrar emergencias médicas, gestionar citas prioritarias y reagendar las citas afectadas.")
+                    </p>
                     <a asp-controller="Emergencias" asp-action="Index"
                        class="btn btn-primary mt-auto">Gestionar emergencias</a>
                 </div>
@@ -250,3 +254,4 @@
         }
 
     </div>
+</div>
