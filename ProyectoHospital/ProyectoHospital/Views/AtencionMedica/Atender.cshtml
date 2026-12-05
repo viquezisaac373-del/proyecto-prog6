@@ -155,7 +155,8 @@
 
         @if (cita.Estado == "Programada" ||
              cita.Estado == "EnEspera" ||
-             cita.Estado == "EnAtencion")
+             cita.Estado == "EnAtencion" ||
+             cita.Estado == "Atendida")
         {
             <a asp-action="Expediente"
                asp-route-id="@cita.CitaId"
