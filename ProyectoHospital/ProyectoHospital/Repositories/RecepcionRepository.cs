@@ -26,9 +26,10 @@ FROM dbo.Citas c
 JOIN dbo.Pacientes p ON p.PacienteId = c.PacienteId
 JOIN dbo.Empleados e ON e.EmpleadoId = c.EmpleadoId
 LEFT JOIN dbo.vw_EsperaCitas v ON v.CitaId = c.CitaId
-WHERE c.Fecha_Hora >= CONVERT(date, SYSDATETIME())
-  AND c.Fecha_Hora < DATEADD(day, 1, CONVERT(date, SYSDATETIME()))
-  AND c.Estado IN (N'Programada', N'EnEspera', N'EnAtencion')
+WHERE (c.Estado = N'Programada'
+       AND c.Fecha_Hora >= CONVERT(date, SYSDATETIME())
+       AND c.Fecha_Hora < DATEADD(day, 1, CONVERT(date, SYSDATETIME())))
+   OR c.Estado IN (N'EnEspera', N'EnAtencion')
 ORDER BY CASE c.Estado WHEN N'EnEspera' THEN 0 WHEN N'EnAtencion' THEN 1 ELSE 2 END,
          c.Fecha_Hora, c.CitaId;";
         var citas = new List<RecepcionCitaViewModel>();
