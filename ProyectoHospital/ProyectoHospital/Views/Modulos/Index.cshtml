@@ -55,6 +55,17 @@
             </div>
         }
 
+        @if (esAdmin || esSecretaria || esRecepcion)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Recepción y sala de espera</h2>
+                    <p>Registrar llegadas, consultar pacientes en espera y alertas de demora. Las consultas clínicas se gestionan en Atención Médica.</p>
+                    <a asp-controller="Recepcion" asp-action="Index" class="btn btn-primary mt-auto">Gestionar recepción</a>
+                </div>
+            </div>
+        }
+
         @if (esAdmin || esMedico)
         {
             <div class="col-md-4">

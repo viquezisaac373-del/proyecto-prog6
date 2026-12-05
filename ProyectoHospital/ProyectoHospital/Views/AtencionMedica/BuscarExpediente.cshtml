@@ -1,0 +1,335 @@
+﻿@model ProyectoHospital.Models.ViewModels.BuscarExpedienteViewModel
+
+@{
+    ViewData["Title"] = "Buscar expediente clínico";
+}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-4 flex-wrap gap-2">
+
+        <div>
+            <h2>Expedientes clínicos</h2>
+
+            <p class="text-muted mb-0">
+                Consulte el historial médico de los pacientes.
+            </p>
+        </div>
+
+        <a asp-action="Index"
+           class="btn btn-outline-secondary">
+
+            Volver a atención médica
+
+        </a>
+
+    </div>
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger">
+            @error
+        </div>
+    }
+
+    <!-- BUSCADOR -->
+
+    <div class="card mb-4">
+
+        <div class="card-header">
+            <strong>Buscar paciente o cita médica</strong>
+        </div>
+
+        <div class="card-body">
+
+            <form asp-action="BuscarExpediente"
+                  asp-antiforgery="true"
+                  method="post">
+
+                <div asp-validation-summary="All"
+                     class="text-danger"></div>
+
+                <div class="row align-items-end">
+
+                    <div class="col-md-4 mb-3">
+
+                        <label asp-for="TipoBusqueda"
+                               class="form-label"></label>
+
+                        <select asp-for="TipoBusqueda"
+                                class="form-select"
+                                id="tipoBusqueda">
+
+                            <option value="Nombre">
+                                Nombre o apellidos
+                            </option>
+
+                            <option value="Identificacion">
+                                Número de identificación
+                            </option>
+
+                            <option value="IdPaciente">
+                                ID del paciente
+                            </option>
+
+                            <option value="IdCita">
+                                ID de la cita
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    <div class="col-md-5 mb-3">
+
+                        <label asp-for="Buscar"
+                               class="form-label"></label>
+
+                        <input asp-for="Buscar"
+                               class="form-control"
+                               id="campoBusqueda"
+                               maxlength="250"
+                               autocomplete="off"
+                               required />
+
+                    </div>
+
+                    <div class="col-md-3 mb-3">
+
+                        <div class="d-flex gap-2">
+
+                            <button type="submit"
+                                    class="btn btn-primary">
+
+                                Buscar
+
+                            </button>
+
+                            <a asp-action="BuscarExpediente"
+                               class="btn btn-outline-secondary">
+
+                                Limpiar
+
+                            </a>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+    <!-- RESULTADOS -->
+
+    @if (Model.BusquedaRealizada)
+    {
+        <div class="card mb-4">
+
+            <div class="card-header">
+
+                <strong>Resultados de búsqueda</strong>
+
+                <span class="badge bg-secondary ms-2">
+                    @Model.Resultados.Count
+                </span>
+
+            </div>
+
+            <div class="card-body">
+
+                @if (!Model.Resultados.Any())
+                {
+                    <div class="alert alert-info mb-0">
+
+                        No se encontraron pacientes disponibles
+                        para los criterios indicados.
+
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+
+                        <table class="table table-hover
+                                      align-middle">
+
+                            <thead>
+
+                                <tr>
+                                    <th>ID paciente</th>
+                                    <th>Identificación</th>
+                                    <th>Paciente</th>
+                                    <th>Tipo de sangre</th>
+                                    <th>Cita</th>
+                                    <th>Fecha de cita</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                                @foreach (var paciente in Model.Resultados)
+                                {
+                                    <tr>
+
+                                        <td>
+                                            @paciente.PacienteId
+                                        </td>
+
+                                        <td>
+                                            @(paciente.NumeroIdentificacion
+                                                ?? "Sin identificación")
+                                        </td>
+
+                                        <td>
+                                            @paciente.NombreCompleto
+                                        </td>
+
+                                        <td>
+                                            @paciente.TipoSangre
+                                        </td>
+
+                                        <td>
+                                            @(paciente.CitaId?.ToString()
+                                                ?? "Sin citas")
+                                        </td>
+
+                                        <td>
+                                            @(paciente.FechaUltimaCita?
+                                                .ToString("dd/MM/yyyy HH:mm")
+                                                ?? "No registrada")
+                                        </td>
+
+                                        <td>
+                                            @switch (paciente.EstadoCita)
+                                            {
+                                                case "Atendida":
+                                                    <span class="badge bg-success">
+                                                        Atendida
+                                                    </span>
+                                                    break;
+
+                                                case "Programada":
+                                                    <span class="badge bg-primary">
+                                                        Programada
+                                                    </span>
+                                                    break;
+
+                                                case "EnEspera":
+                                                    <span class="badge bg-warning text-dark">
+                                                        En espera
+                                                    </span>
+                                                    break;
+
+                                                case "EnAtencion":
+                                                    <span class="badge bg-info text-dark">
+                                                        En atención
+                                                    </span>
+                                                    break;
+
+                                                case "NoAsistio":
+                                                    <span class="badge bg-danger">
+                                                        No asistió
+                                                    </span>
+                                                    break;
+
+                                                case "Cancelada":
+                                                    <span class="badge bg-secondary">
+                                                        Cancelada
+                                                    </span>
+                                                    break;
+
+                                                default:
+                                                    <span class="text-muted">
+                                                        Sin citas
+                                                    </span>
+                                                    break;
+                                            }
+                                        </td>
+
+                                        <td>
+
+                                            <a asp-action="ExpedientePorPaciente"
+                                               asp-route-id="@paciente.PacienteId"
+                                               class="btn btn-sm btn-primary">
+
+                                                Ver expediente
+
+                                            </a>
+
+                                        </td>
+
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+                }
+
+            </div>
+
+        </div>
+    }
+
+</div>
+
+<script>
+    (() => {
+
+        const tipo =
+            document.getElementById("tipoBusqueda");
+
+        const campo =
+            document.getElementById("campoBusqueda");
+
+        const actualizarCampo = () => {
+
+            switch (tipo.value) {
+
+                case "Nombre":
+                    campo.placeholder =
+                        "Ingrese nombre o apellidos";
+                    campo.inputMode = "text";
+                    break;
+
+                case "Identificacion":
+                    campo.placeholder =
+                        "Ingrese número de identificación";
+                    campo.inputMode = "numeric";
+                    break;
+
+                case "IdPaciente":
+                    campo.placeholder =
+                        "Ingrese ID del paciente";
+                    campo.inputMode = "numeric";
+                    break;
+
+                case "IdCita":
+                    campo.placeholder =
+                        "Ingrese ID de la cita";
+                    campo.inputMode = "numeric";
+                    break;
+            }
+        };
+
+        tipo.addEventListener("change", () => {
+            campo.value = "";
+            actualizarCampo();
+            campo.focus();
+        });
+
+        actualizarCampo();
+
+    })();
+</script>

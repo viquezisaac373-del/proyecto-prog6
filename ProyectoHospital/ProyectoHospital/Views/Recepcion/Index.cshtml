@@ -1,0 +1,74 @@
+@model ProyectoHospital.Models.ViewModels.RecepcionIndexViewModel
+@{
+    ViewData["Title"] = "Recepción y sala de espera";
+}
+<div class="container my-4 mb-5">
+    <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+        <div><h1 class="h3">Recepción y sala de espera</h1>
+        <p class="text-muted">Citas del día y pacientes pendientes de días anteriores, llegadas y tiempos de espera. Las consultas clínicas se gestionan en Atención Médica.</p></div>
+        <a asp-action="Index" class="btn btn-outline-primary align-self-start">Actualizar</a>
+    </div>
+    @if (TempData["Exito"] is string exito)
+    { <div class="alert alert-success" role="status">@exito</div> }
+    @if (TempData["Error"] is string error)
+    { <div class="alert alert-warning" role="alert">@error</div> }
+    @if (Model.Error is not null)
+    { <div class="alert alert-danger" role="alert">@Model.Error</div> }
+    else
+    {
+        <div class="row g-3 mb-3">
+            <div class="col-md-3"><div class="card card-body"><strong>@Model.Programadas</strong>Programadas</div></div>
+            <div class="col-md-3"><div class="card card-body"><strong>@Model.EnEspera</strong>En espera</div></div>
+            <div class="col-md-3"><div class="card card-body"><strong>@Model.EnAtencion</strong>En atención</div></div>
+            <div class="col-md-3"><div class="card card-body"><strong>@Model.AlertasRevision</strong>Alertas de revisión ≥ 60 min</div></div>
+        </div>
+        <div class="alert alert-info">Recepción registra llegadas. Solo el personal médico autorizado inicia y finaliza atenciones, registra resultados y consulta expedientes.</div>
+        <div class="card">
+            <div class="card-header">Agenda y pacientes activos</div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Cita</th><th>Paciente</th><th>Médico</th><th>Hora</th><th>Estado</th><th>Espera</th><th>Acción</th></tr></thead>
+                    <tbody>
+                        @if (Model.Citas.Count == 0)
+                        { <tr><td colspan="7" class="text-muted text-center py-4">No hay citas programadas para hoy ni pacientes pendientes de atención.</td></tr> }
+                        @foreach (var cita in Model.Citas)
+                        {
+                            <tr>
+                                <td>@cita.CitaId</td><td>@cita.Paciente</td><td>@cita.Medico</td>
+                                <td>@cita.FechaHora.ToString("dd/MM/yyyy HH:mm")<small class="d-block text-muted">@cita.TipoCita</small></td>
+                                <td><span class="badge @(cita.Estado == "EnEspera" ? "bg-warning text-dark" : cita.Estado == "EnAtencion" ? "bg-success" : "bg-secondary")">@cita.Estado</span></td>
+                                <td>
+                                    @if (cita.Estado == "Programada")
+                                    { <span class="text-muted">Sin llegada</span> }
+                                    else if (cita.Estado == "EnAtencion")
+                                    { <span>En atención</span> }
+                                    else
+                                    {
+                                        <span>@cita.MinutosEspera min</span>
+                                        @if (cita.AdvertenciaRevision)
+                                        { <div class="text-danger fw-semibold">Revisión: espera ≥ 60 min. Priorizar e informar.</div> }
+                                        else if (cita.ExcedeUnaHora)
+                                        { <div class="text-warning-emphasis">La atención anterior puede extenderse. Informar sobre la demora.</div> }
+                                    }
+                                </td>
+                                <td>
+                                    @if (cita.PuedeRegistrarLlegada)
+                                    {
+                                        <form asp-action="RegistrarLlegada" asp-antiforgery="true" method="post"
+                                              onsubmit="return confirm('¿Confirmar llegada? Si la hora programada ya pasó, el sistema marcará inasistencia.');">
+                                            <input type="hidden" name="citaId" value="@cita.CitaId" />
+                                            <button class="btn btn-primary btn-sm" type="submit">Registrar llegada</button>
+                                        </form>
+                                    }
+                                    else
+                                    { <span class="text-muted">—</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <p class="small text-muted mt-2">Los minutos proceden de dbo.vw_EsperaCitas. Actualice para consultar cambios recientes.</p>
+    }
+</div>
