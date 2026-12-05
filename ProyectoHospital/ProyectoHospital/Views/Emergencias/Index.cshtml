@@ -211,9 +211,15 @@
                                     </td>
                                     @if (puedeValorar)
                                     {
-                                        <td><a class="btn btn-sm btn-outline-primary" asp-action="Valoracion" asp-route-id="@emergencia.CitaId">Valorar / consultar</a></td>
+                                        <td>
+                                            <a class="btn btn-sm btn-outline-primary"
+                                               asp-action="Valoracion"
+                                               asp-route-id="@emergencia.CitaId"
+                                               asp-route-soloConsulta="true">
+                                                Consultar
+                                            </a>
+                                        </td>
                                     }
-
                                 </tr>
                             }
                         }
@@ -1199,10 +1205,13 @@
                     if (Array.isArray(datos.citasReagendadas)) mostrarCitasAfectadas(datos.citasReagendadas, true);
                     botonRegistrar.textContent = "Emergencia registrada";
                     if (estadoRegistro) estadoRegistro.textContent = "Registro confirmado. Puede cerrar el formulario.";
-                    if (enlaceValoracion && Number.isInteger(datos.citaId) && datos.citaId > 0) {
-                        enlaceValoracion.href = '@Url.Action("Valoracion", "Emergencias")' + "?id=" + encodeURIComponent(datos.citaId);
-                        enlaceValoracion.hidden = false;
-                    }
+                            if (enlaceValoracion && Number.isInteger(datos.citaId) && datos.citaId > 0) {
+                                window.location.assign(
+                                    '@Url.Action("Valoracion", "Emergencias")'
+                                    + "?id=" + encodeURIComponent(datos.citaId)
+                                );
+                                return;
+                            }
                     mensaje.focus({ preventScroll: false });
 
                 } catch (error) {

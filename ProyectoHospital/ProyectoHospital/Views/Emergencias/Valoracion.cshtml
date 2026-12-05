@@ -29,14 +29,16 @@
     }
     <div class="card shadow-sm"><div class="card-body p-4">
         <h5 class="mb-3">Información preliminar</h5>
-        @if (Model.PuedeEditar)
+            @if (Model.PuedeEditar && !(ViewData["SoloConsulta"] is true))
         {
             <form asp-action="GuardarValoracion" method="post">
                 <input asp-for="Formulario.CitaId" type="hidden" />
                 <input asp-for="Formulario.Version" type="hidden" />
                 <div asp-validation-summary="ModelOnly" class="text-danger"></div>
                 <div class="mb-3">
-                    <label asp-for="Formulario.Triaje" class="form-label">Clasificación de triaje</label>
+                        <label asp-for="Formulario.Triaje" class="form-label">
+                            Clasificación de triaje <span class="text-danger">*</span>
+                        </label>
                     <select asp-for="Formulario.Triaje" class="form-select" required>
                         <option value="">Seleccione una clasificación</option>
                         @foreach (var nivel in niveles) { <option value="@nivel">@nivel</option> }
@@ -60,7 +62,20 @@
         }
         else
         {
-            <div class="alert alert-secondary">La emergencia está cerrada. La valoración es de solo lectura.</div>
+                <div class="alert alert-secondary">La información de la emergencia es de solo lectura.</div>
+                @if (Model.PuedeEditar && string.IsNullOrWhiteSpace(Model.Formulario.Triaje))
+                {
+                    <div class="alert alert-warning">
+                        Esta emergencia tiene una valoración clínica pendiente.
+
+                        <a asp-action="Valoracion"
+                           asp-route-id="@Model.Formulario.CitaId"
+                           asp-route-soloConsulta="false"
+                           class="btn btn-warning ms-2">
+                            Completar valoración
+                        </a>
+                    </div>
+                }
             <dl><dt>Triaje</dt><dd>@(Model.Formulario.Triaje ?? "Sin clasificar")</dd>
                 <dt>Diagnóstico preliminar</dt><dd style="white-space:pre-wrap">@(Model.Formulario.DiagnosticoPreliminar ?? "No registrado")</dd>
                 <dt>Tratamiento de emergencia</dt><dd style="white-space:pre-wrap">@(Model.Formulario.TratamientoEmergencia ?? "No registrado")</dd></dl>

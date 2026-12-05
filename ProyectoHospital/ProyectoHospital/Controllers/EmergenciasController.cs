@@ -63,7 +63,7 @@ namespace ProyectoHospital.Controllers
         [HttpGet]
         [Authorize(Roles = "Administrador,Medico,Médico")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> Valoracion(int id)
+        public async Task<IActionResult> Valoracion(int id, bool soloConsulta = false)
         {
             if (!ObtenerUsuarioActual(out int usuarioId)) return Forbid();
             if (id <= 0) return BadRequest();
@@ -71,6 +71,7 @@ namespace ProyectoHospital.Controllers
             {
                 var detalle = await _citas.ObtenerValoracionEmergenciaAsync(id, usuarioId);
                 if (detalle is null) return NotFound();
+                ViewData["SoloConsulta"] = soloConsulta;
                 return View(detalle);
             }
             catch (Exception ex)
@@ -100,8 +101,10 @@ namespace ProyectoHospital.Controllers
                 }
                 int alertas = await _citas.GuardarValoracionEmergenciaAsync(formulario, usuarioId);
                 TempData["Exito"] = alertas > 0
-                    ? $"Valoración guardada. Alertas críticas generadas: {alertas}."
-                    : "Valoración guardada. No se generaron nuevas alertas.";
+                        ? $"Valoración guardada. Alertas críticas generadas: {alertas}."
+                        : "Valoración guardada correctamente.";
+
+                return RedirectToAction(nameof(Index));
             }
             catch (UnauthorizedAccessException) { return NotFound(); }
             catch (InvalidOperationException ex) when (ex.InnerException is null)
