@@ -11,13 +11,25 @@
 
         <h2>Expediente clínico</h2>
 
-        <a asp-action="Atender"
-           asp-route-id="@Model.CitaId"
-           class="btn btn-outline-secondary">
+        @if (Model.CitaId.HasValue)
+{
+    <a asp-action="Atender"
+       asp-route-id="@Model.CitaId"
+       class="btn btn-outline-secondary">
 
-            Volver a atención médica
+        Volver a atención médica
 
-        </a>
+    </a>
+}
+else
+{
+    <a asp-action="BuscarExpediente"
+       class="btn btn-outline-secondary">
+
+        Volver al buscador
+
+    </a>
+}
 
     </div>
 

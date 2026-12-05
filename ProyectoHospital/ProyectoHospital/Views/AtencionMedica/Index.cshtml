@@ -11,9 +11,18 @@
 
     <h2>Atención médica</h2>
 
-    <p class="text-muted">
-        Consulte y gestione las citas médicas asignadas.
-    </p>
+<p class="text-muted">
+    Consulte y gestione las citas médicas asignadas.
+</p>
+
+<div class="mb-4">
+    <a asp-action="BuscarExpediente"
+       class="btn btn-outline-primary">
+
+        Consultar expedientes clínicos
+
+    </a>
+</div>
 
     @if (TempData["Exito"] is string exito)
     {
