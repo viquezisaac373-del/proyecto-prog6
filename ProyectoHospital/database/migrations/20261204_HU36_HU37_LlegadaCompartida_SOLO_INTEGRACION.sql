@@ -2,6 +2,12 @@
    Mantiene literalmente el procedimiento de HU37 salvo la condición de roles.
    Preserva las validaciones de llegada, transacciones y auditoría.
    SOLO Hospital_DB4_Integracion; ejecutar tras las cinco migraciones HU37 y HU36.
+   En esta integración, la llegada anticipada se admite cualquier hora
+   del mismo día de la cita. Llegada tardía en Consulta/Revision: NoAsistio
+   (política de equipo pendiente de validación del cliente).
+   Cuando la llegada es válida se notifica al actor y al médico asignado,
+   en la misma transacción, sin duplicar por destinatario.
+   Requiere HU27 para escribir la bitácora de notificaciones.
    Si se reaplica HU37 validaciones finales, repetir esta migración. */
 USE [Hospital_DB4_Integracion];
 GO
@@ -14,6 +20,9 @@ IF OBJECT_ID(N'dbo.usp_RegistrarLlegadaPaciente', N'P') IS NULL
     THROW 51862, N'Falta el procedimiento HU37.', 1;
 IF OBJECT_ID(N'dbo.vw_EsperaCitas', N'V') IS NULL
     THROW 51863, N'Falta la vista HU36.', 1;
+IF OBJECT_ID(N'dbo.BitacoraNotificaciones', N'U') IS NULL
+   OR COL_LENGTH(N'dbo.BitacoraNotificaciones', N'UsuarioDestinoId') IS NULL
+    THROW 51865, N'Falta la migracion HU27 de notificaciones por destinatario.', 1;
 BEGIN TRY
     BEGIN TRANSACTION;
 EXEC sys.sp_executesql N'
@@ -217,12 +226,6 @@ BEGIN
                         N''La llegada solo puede registrarse el dia de la cita programada.'',
                         1;
 
-                IF @Ahora <
-                   DATEADD(MINUTE, -15, @FechaHoraCita)
-                    THROW 53018,
-                        N''La llegada puede registrarse como maximo 15 minutos antes de la hora programada.'',
-                        1;
-
             END;
 
             -- 12. REGISTRAR LLEGADA VALIDA.
@@ -270,6 +273,34 @@ BEGIN
                 ),
                 N''usp_RegistrarLlegadaPaciente''
             );
+
+            -- Notificación de llegada, integrada desde HU36 de Carlos.
+            -- Una sola transacción. No se repite por destinatario.
+            INSERT INTO dbo.BitacoraNotificaciones
+            (
+                PacienteId, CitaId, Mensaje, EstadoEnvio, UsuarioDestinoId
+            )
+            SELECT
+                @PacienteId,
+                @CitaId,
+                CASE WHEN dest.UsuarioId = @UsuarioId
+                     THEN CONCAT(N''Llegada registrada: cita #'', @CitaId,
+                                 N''; paciente en espera.'')
+                     ELSE CONCAT(N''El paciente de la cita #'', @CitaId,
+                                 N'' llegó y está en espera.'')
+                END,
+                N''Pendiente'',
+                dest.UsuarioId
+            FROM
+            (
+                SELECT @UsuarioId AS UsuarioId
+                UNION
+                SELECT u.UsuarioId
+                FROM dbo.Usuarios u
+                WHERE u.EmpleadoId = @EmpleadoId AND u.Activo = 1
+            ) AS dest
+            JOIN dbo.Usuarios uActivos
+              ON uActivos.UsuarioId = dest.UsuarioId AND uActivos.Activo = 1;
 
             SET @EstadoResultado = N''EnEspera'';
 

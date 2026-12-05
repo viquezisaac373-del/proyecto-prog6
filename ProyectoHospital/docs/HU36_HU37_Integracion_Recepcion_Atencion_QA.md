@@ -30,3 +30,11 @@
 Steven reporta que una vista SQL impide consultar expedientes. **Esta rama solo repara el acceso al botón** en citas atendidas; no puede solucionar una vista SQL sin nombre, mensaje y contexto exactos. Pedir error textual y DB, y corregirlo en revisión posterior antes de fusionar.
 
 La CI de compilación no sustituye las pruebas SQL ni de regresión. No fusionar hasta QA.
+
+## Ajustes de llegada y notificaciones (4 de diciembre de 2026)
+- El enunciado original no fija límite de 15 minutos para presentarse anticipadamente ni tolerancia de atraso.
+- Decisión técnica provisional, sujeta al cliente: registrar llegada en cualquier momento del mismo día; una llegada después de la hora programada de Consulta/Revision se marca NoAsistio. Las emergencias requieren reglas propias.
+- Se mantiene UN procedimiento compartido de llegada (HU37); recepción no inicia ni finaliza atenciones.
+- Se agregan las notificaciones de HU36 para quien registra y el médico asignado (una por usuario). Se integra la campana/panel de Carlos, usando el repositorio de notificaciones ya existente.
+- **Reejecutar** `20261204_HU36_HU37_LlegadaCompartida_SOLO_INTEGRACION.sql` después de actualizar la rama, ya que altera el procedimiento. No repetir las cinco migraciones HU37.
+- QA: llegada anticipada mismo día → EnEspera, auditoría, aviso al médico; llegada duplicada → rechazada, sin nueva notificación; llegada posterior a la cita → NoAsistio. Probar rol Recepción real y rol Médico asignado y no asignado. Validar que recepción NO acceda a acciones clínicas.

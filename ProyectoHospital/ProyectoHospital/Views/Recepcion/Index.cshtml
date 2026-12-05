@@ -55,7 +55,7 @@
                                     @if (cita.PuedeRegistrarLlegada)
                                     {
                                         <form asp-action="RegistrarLlegada" asp-antiforgery="true" method="post"
-                                              onsubmit="return confirm('¿Registrar llegada? Se validarán las reglas de puntualidad.');">
+                                              onsubmit="return confirm('¿Confirmar llegada? Si la hora programada ya pasó, el sistema marcará inasistencia.');">
                                             <input type="hidden" name="citaId" value="@cita.CitaId" />
                                             <button class="btn btn-primary btn-sm" type="submit">Registrar llegada</button>
                                         </form>

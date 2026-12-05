@@ -56,7 +56,18 @@ public sealed class RecepcionController : Controller
         catch (SqlException ex)
         {
             _logger.LogWarning(ex, "Error de llegada de cita {CitaId}.", citaId);
-            TempData["Error"] = "No se pudo registrar la llegada. Revise estado, horario y permisos.";
+            TempData["Error"] = ex.Number switch
+            {
+                53012 => "La cita ya no existe. Actualice la agenda.",
+                53013 => "Su cuenta no tiene permisos para registrar esta llegada.",
+                53014 => "El paciente se encuentra inactivo o no existe.",
+                53015 => "La llegada de esta cita ya fue registrada.",
+                53016 => "Solo se permite registrar llegadas de citas programadas.",
+                53017 => "La llegada solo puede registrarse el día programado para la cita.",
+                53018 => "La base de datos mantiene la regla antigua de 15 minutos. Reaplique la migración de llegada compartida.",
+                53019 => "La cita ya figura como inasistencia.",
+                _ => "No se pudo registrar la llegada. Revise estado, horario y permisos."
+            };
         }
         catch (InvalidOperationException ex)
         {
