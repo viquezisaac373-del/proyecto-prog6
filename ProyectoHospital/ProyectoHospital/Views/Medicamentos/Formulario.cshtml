@@ -1,0 +1,146 @@
+﻿@model MedicamentoFormViewModel
+@{
+    bool editando = Model.Id > 0;
+    ViewData["Title"] = editando ? "Editar medicamento" : "Registrar medicamento";
+}
+
+<div class="container my-4 mb-5">
+    <header class="mb-3">
+        <h1 class="h3">@ViewData["Title"]</h1>
+        <p class="text-muted mb-0">Los campos marcados con * son obligatorios.</p>
+    </header>
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <form asp-action="@(editando ? "Editar" : "Crear")"
+          asp-route-id="@(editando ? Model.Id.ToString() : null)"
+          method="post" asp-antiforgery="true" novalidate>
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="Huella" />
+
+        <div class="card mb-4">
+            <div class="card-header"><h2 class="h6 mb-0">Identificación</h2></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label asp-for="Nombre" class="form-label"></label> *
+                        <input asp-for="Nombre" class="form-control" maxlength="200" required autofocus />
+                        <span asp-validation-for="Nombre" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Codigo" class="form-label"></label> *
+                        <input asp-for="Codigo" class="form-control text-uppercase" maxlength="50" required
+                               placeholder="Ej.: MED-0001" />
+                        <span asp-validation-for="Codigo" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><h2 class="h6 mb-0">Datos clínicos</h2></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="Presentacion" class="form-label"></label>
+                        <input asp-for="Presentacion" class="form-control" maxlength="100"
+                               placeholder="Ej.: Tabletas 500 mg" />
+                        <span asp-validation-for="Presentacion" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="ViaAdministracion" class="form-label"></label>
+                        <input asp-for="ViaAdministracion" class="form-control" maxlength="30"
+                               list="lista-vias" autocomplete="off" />
+                        <datalist id="lista-vias">
+                            @foreach (var via in Model.ViasSugeridas)
+                            {
+                                <option value="@via"></option>
+                            }
+                        </datalist>
+                        <span asp-validation-for="ViaAdministracion" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="FrecuenciaHoras" class="form-label"></label>
+                        <input asp-for="FrecuenciaHoras" type="number" min="1" max="168" step="1"
+                               class="form-control" />
+                        <span asp-validation-for="FrecuenciaHoras" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="IndicacionesUso" class="form-label"></label>
+                        <textarea asp-for="IndicacionesUso" class="form-control" rows="4" maxlength="500"></textarea>
+                        <span asp-validation-for="IndicacionesUso" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Restricciones" class="form-label"></label>
+                        <textarea asp-for="Restricciones" class="form-control" rows="4" maxlength="500"></textarea>
+                        <span asp-validation-for="Restricciones" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input asp-for="RequiereReceta" class="form-check-input" />
+                            <label asp-for="RequiereReceta" class="form-check-label"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><h2 class="h6 mb-0">Inventario y venta</h2></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="Descripcion" class="form-label"></label>
+                        <textarea asp-for="Descripcion" class="form-control" rows="2" maxlength="300"></textarea>
+                        <span asp-validation-for="Descripcion" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="PrecioVenta" class="form-label"></label>
+                        <input asp-for="PrecioVenta" type="number" min="0" step="0.01" class="form-control" />
+                        <span asp-validation-for="PrecioVenta" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="StockMinimo" class="form-label"></label>
+                        <input asp-for="StockMinimo" type="number" min="0" step="1" class="form-control" />
+                        <span asp-validation-for="StockMinimo" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="FechaVencimiento" class="form-label"></label>
+                        <input asp-for="FechaVencimiento" type="date" class="form-control" />
+                        <span asp-validation-for="FechaVencimiento" class="text-danger"></span>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input asp-for="Vendible" class="form-check-input" />
+                            <label asp-for="Vendible" class="form-check-label"></label>
+                        </div>
+                        <div class="form-text">
+                            Para ofrecerlo a la venta necesita un precio mayor a 0 y no estar vencido.
+                        </div>
+                    </div>
+                </div>
+                <p class="text-muted small mt-3 mb-0">
+                    Las existencias no se editan aquí: se registran con los abastecimientos y las ventas.
+                </p>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">@(editando ? "Guardar cambios" : "Registrar")</button>
+            @if (editando)
+            {
+                <a asp-action="Detalle" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Cancelar</a>
+            }
+            else
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+            }
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

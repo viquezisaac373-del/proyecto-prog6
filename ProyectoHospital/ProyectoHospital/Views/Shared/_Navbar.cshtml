@@ -50,6 +50,14 @@
                     </a>
                 </li>
 
+                @if (User.IsInRole("Administrador") || User.IsInRole("Secretaria") || User.IsInRole("Recepcion"))
+                {
+                    <li class="nav-item"><a class="nav-link" asp-controller="Ventas" asp-action="Index">Ventas</a></li>
+                }
+                @if (User.IsInRole("Cliente"))
+                {
+                    <li class="nav-item"><a class="nav-link" asp-controller="CuentaCliente" asp-action="Catalogo">Catálogo</a></li>
+                }
             </ul>
 
             @if (User.Identity?.IsAuthenticated == true)

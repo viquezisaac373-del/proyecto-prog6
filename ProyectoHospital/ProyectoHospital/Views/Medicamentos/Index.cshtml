@@ -1,18 +1,173 @@
+@model MedicamentosIndexViewModel
 @{
     ViewData["Title"] = "Medicamentos";
 }
 
-<div class="container mt-4 mb-5">
-    <h2>Medicamentos</h2>
+<div class="container my-4 mb-5">
+    <header class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h1 class="h3">Catálogo de medicamentos</h1>
+            <p class="text-muted mb-0">
+                Datos clínicos, precio, vencimiento y existencias.
+            </p>
+        </div>
+        @if (Model.PuedeCrear)
+        {
+            <a asp-action="Crear" class="btn btn-primary">Registrar medicamento</a>
+        }
+    </header>
 
-    <div class="alert alert-info" role="status">
-        El mantenimiento de medicamentos estará disponible cuando se integre su módulo.
-        Esta página es únicamente una vista de navegación.
-    </div>
+    @if (TempData["Exito"] is string exito)
+    {
+        <div class="alert alert-success" role="status">@exito</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-    <a asp-controller="Home"
-       asp-action="Index"
-       class="btn btn-outline-secondary">
-        Volver al inicio
-    </a>
+    <form method="get" asp-action="Index" class="row g-2 align-items-end mb-3" role="search">
+        <div class="col-md-4">
+            <label for="q" class="form-label">Buscar</label>
+            <input id="q" name="q" value="@Model.Texto" maxlength="150" class="form-control"
+                   placeholder="Nombre, código, presentación, vía…" />
+        </div>
+        <div class="col-md-2">
+            <label for="estado" class="form-label">Estado</label>
+            <select id="estado" name="estado" class="form-select">
+                <option value="todos" selected="@(Model.Estado == "todos")">Todos</option>
+                <option value="activos" selected="@(Model.Estado == "activos")">Activos</option>
+                <option value="inactivos" selected="@(Model.Estado == "inactivos")">Inactivos</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label for="receta" class="form-label">Receta</label>
+            <select id="receta" name="receta" class="form-select">
+                <option value="todos" selected="@(Model.Receta == "todos")">Todos</option>
+                <option value="si" selected="@(Model.Receta == "si")">Requiere receta</option>
+                <option value="no" selected="@(Model.Receta == "no")">Venta libre</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="bajoMinimo" name="bajoMinimo"
+                       value="true" checked="@Model.BajoMinimo" />
+                <label class="form-check-label" for="bajoMinimo">Solo bajo el mínimo</label>
+            </div>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill">Buscar</button>
+            <a class="btn btn-outline-primary flex-fill" asp-action="Index">Limpiar</a>
+        </div>
+    </form>
+
+    <p class="text-muted small mb-2">
+        @Model.Resultados.Count resultado(s).
+        @if (Model.LimiteAlcanzado)
+        {
+            <span class="text-warning-emphasis">
+                Se muestran los primeros @MedicamentosIndexViewModel.LimiteResultados; refine la búsqueda.
+            </span>
+        }
+    </p>
+
+    @if (Model.Resultados.Count == 0)
+    {
+        <div class="alert alert-info" role="status">
+            No se encontraron medicamentos con los filtros indicados.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle bg-white border">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Código</th>
+                        <th scope="col">Medicamento</th>
+                        <th scope="col">Receta</th>
+                        <th scope="col" class="text-end">Precio</th>
+                        <th scope="col" class="text-end">Stock</th>
+                        <th scope="col">Vence</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.Resultados)
+                    {
+                        <tr class="@(m.Activo ? "" : "text-muted")">
+                            <td>@m.Codigo</td>
+                            <td>
+                                <a asp-action="Detalle" asp-route-id="@m.MedicamentoId">@m.Nombre</a>
+                                <div class="small text-muted">
+                                    @(m.Presentacion ?? "—")@(string.IsNullOrEmpty(m.ViaAdministracion) ? "" : " · " + m.ViaAdministracion)
+                                </div>
+                            </td>
+                            <td>
+                                @if (m.RequiereReceta)
+                                {
+                                    <span class="badge" style="background-color: #FFF3CD; color: #856404;">Requiere receta</span>
+                                }
+                                else
+                                {
+                                    <span class="badge" style="background-color: #E5E5E5; color: #555555;">Venta libre</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @m.PrecioVenta.ToString("N2")
+                                @if (!m.Vendible)
+                                {
+                                    <div class="small text-muted">No vendible</div>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @m.StockActual
+                                @if (m.BajoMinimo)
+                                {
+                                    <div><span class="badge" style="background-color: #FCE8E8; color: #B42318;">Bajo mínimo (@m.StockMinimo)</span></div>
+                                }
+                            </td>
+                            <td>
+                                @if (m.FechaVencimiento.HasValue)
+                                {
+                                    <span class="@(m.Vencido ? "text-danger fw-semibold" : "")">
+                                        @m.FechaVencimiento.Value.ToString("dd/MM/yyyy")
+                                    </span>
+                                    @if (m.Vencido)
+                                    {
+                                        <div class="small text-danger">Vencido</div>
+                                    }
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                            <td>
+                                @if (m.Activo)
+                                {
+                                    <span class="badge" style="background-color: #D1EEDB; color: #216B3A;">Activo</span>
+                                }
+                                else
+                                {
+                                    <span class="badge" style="background-color: #E5E5E5; color: #555555;">Inactivo</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="Detalle" asp-route-id="@m.MedicamentoId"
+                                   class="btn btn-sm btn-outline-primary">Ver</a>
+                                @if (Model.PuedeEditar)
+                                {
+                                    <a asp-action="Editar" asp-route-id="@m.MedicamentoId"
+                                       class="btn btn-sm btn-outline-secondary">Editar</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </div>
