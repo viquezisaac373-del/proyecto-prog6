@@ -5,9 +5,9 @@
 <div class="container my-4 mb-5">
     <header class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
-            <h1 class="h3">Proveedores hospitalarios</h1>
+            <h1 class="h3">Proveedores y abastecimientos</h1>
             <p class="text-muted mb-0">
-                Registro, productos suministrados y trazabilidad de abastecimientos.
+                Suministros médicos y productos comerciales para venta al público, con trazabilidad.
             </p>
         </div>
         <a asp-action="Reporte" class="btn btn-outline-primary">Reporte de proveedores</a>
@@ -59,7 +59,8 @@
                             <option value="Medicamentos">Medicamentos</option>
                             <option value="Equipos">Equipos</option>
                             <option value="Instrumentos">Instrumentos</option>
-                            <option value="Mixto">Mixto</option>
+                            <option value="Mixto">Mixto (varios tipos)</option>
+                            <option value="Comercial">Comercial (productos para venta al público)</option>
                         </select>
                         <span asp-validation-for="NuevoProveedor.Categoria" class="text-danger"></span>
                     </div>
@@ -88,8 +89,10 @@
         <div class="card-header"><h2 class="h5 mb-0">2. Productos del inventario</h2></div>
         <div class="card-body">
             <p class="text-muted small">
-                Si el producto todavía no existe, registralo aquí como artículo interno no vendible.
-                Si ya está en Inventario, utilizá el selector de asociación.
+                Aquí se registran artículos médicos y no médicos (por ejemplo, bebidas y alimentos).
+                Por seguridad, todo artículo nuevo inicia como <strong>no vendible</strong>; para ofrecerlo al público,
+                asignale un precio y habilitalo desde <a asp-controller="Ventas" asp-action="Index">Ventas → Clasificar productos</a>.
+                Si ya existe, utilizá el selector de asociación.
             </p>
             <form asp-action="CrearProducto" method="post" asp-antiforgery="true">
                 <div class="row g-3">
@@ -109,14 +112,19 @@
                             <option value="Medicamentos">Medicamentos</option>
                             <option value="Equipos">Equipos</option>
                             <option value="Instrumentos">Instrumentos</option>
+                            <option value="Bebidas">Bebidas</option>
+                            <option value="Alimentos">Alimentos</option>
+                            <option value="Higiene personal">Higiene personal</option>
+                            <option value="Artículos generales">Artículos generales</option>
                         </select>
+                        <span asp-validation-for="NuevoProducto.Categoria" class="text-danger"></span>
                     </div>
                     <div class="col-md-3">
                         <label asp-for="NuevoProducto.Descripcion" class="form-label"></label>
                         <input asp-for="NuevoProducto.Descripcion" class="form-control" />
                     </div>
                 </div>
-                <button type="submit" class="btn btn-outline-primary mt-3">Crear producto interno</button>
+                <button type="submit" class="btn btn-outline-primary mt-3">Registrar producto en inventario</button>
             </form>
             <hr />
             <h3 class="h6">Asociar producto a proveedor</h3>
@@ -291,8 +299,8 @@
         }
     </div>
     <p class="text-muted small mt-2">
-        Historial: últimas 200 entregas. Los productos nuevos se crean como internos no vendibles.
-        No se calcula disponibilidad física de existencias desde esta pantalla.
+        Historial: últimas 200 entregas. Los productos nuevos se registran inicialmente como no vendibles.
+        El abastecimiento aumenta existencias; la habilitación de venta se administra en Ventas.
     </p>
 </div>
 @section Scripts {

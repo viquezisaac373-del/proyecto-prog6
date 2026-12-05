@@ -13,15 +13,18 @@ namespace ProyectoHospital.Controllers;
 public sealed class CuentaClienteController : Controller
 {
     private readonly ClienteCuentaRepository _clientes;
+    private readonly ClienteComprasRepository _compras;
     private readonly IPasswordHasher<UsuarioRecord> _hasher;
     private readonly ILogger<CuentaClienteController> _logger;
 
     public CuentaClienteController(
         ClienteCuentaRepository clientes,
+        ClienteComprasRepository compras,
         IPasswordHasher<UsuarioRecord> hasher,
         ILogger<CuentaClienteController> logger)
     {
         _clientes = clientes;
+        _compras = compras;
         _hasher = hasher;
         _logger = logger;
     }
@@ -105,13 +108,117 @@ public sealed class CuentaClienteController : Controller
     [HttpGet]
     public async Task<IActionResult> Catalogo()
     {
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int id) || id <= 0)
-            return Forbid();
-
-        // Exigir vínculo vigente para no mostrar funciones de cliente a cuentas mal configuradas.
-        if (await _clientes.ObtenerMiCuentaAsync(id) is null)
+        if (!Actor(out int usuarioId)) return Forbid();
+        if (await _clientes.ObtenerMiCuentaAsync(usuarioId) is null)
             return NotFound("No existe un cliente activo asociado a esta cuenta.");
+        try
+        {
+            return View(new ClienteCatalogoPaginaViewModel
+            {
+                Productos = await _compras.CatalogoAsync(),
+                Pedidos = await _compras.MisComprasAsync(usuarioId),
+                ImpuestoPct = _compras.ImpuestoPct
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "No se pudo cargar el catálogo del cliente.");
+            ViewData["Error"] = "No se pudo cargar el catálogo y los pedidos. Revise la migración de integración.";
+            return View(new ClienteCatalogoPaginaViewModel { DatosDisponibles = false });
+        }
+    }
 
-        return View(await _clientes.ListarCatalogoAsync());
+    [HttpGet]
+    public async Task<IActionResult> DetalleCompra(int id)
+    {
+        if (!Actor(out int actor)) return Forbid();
+        if (id <= 0) return NotFound();
+        try
+        {
+            var compra = await _compras.DetallePropioAsync(actor, id);
+            return compra is null ? NotFound() : PartialView("_DetalleCompra", compra);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al consultar compra {VentaId}.", id);
+            return StatusCode(500, "No fue posible consultar el pedido.");
+        }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegistrarCompra([Bind(Prefix = "Formulario")] CompraClienteFormulario form)
+    {
+        if (!Actor(out int actor)) return Forbid();
+        if (!ModelState.IsValid)
+            return BadRequest(new { exito = false, error = "Verifique los productos y las cantidades." });
+        try
+        {
+            int id = await _compras.CrearPedidoAsync(actor, form.Lineas);
+            return Json(new { exito = true, id, mensaje = "Pedido pendiente registrado. Confirme el pago desde el detalle." });
+        }
+        catch (InvalidOperationException ex) { return BadRequest(new { exito = false, error = ex.Message }); }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "No se pudo registrar pedido de cliente.");
+            await ErrorBitacoraAsync(actor, "REGISTRAR_COMPRA", ex);
+            return StatusCode(500, new { exito = false, error = "No fue posible registrar el pedido." });
+        }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> PagarCompra(int id, string metodoPago)
+    {
+        if (!Actor(out int actor)) return Forbid();
+        try
+        {
+            await _compras.ConfirmarPagoDemoAsync(actor, id, metodoPago);
+            return Json(new { exito = true, id, mensaje = "Pago de demostración confirmado; comprobante generado." });
+        }
+        catch (InvalidOperationException ex) { return BadRequest(new { exito = false, error = ex.Message }); }
+        catch (SqlException ex)
+        {
+            _logger.LogWarning(ex, "Fallo al confirmar pago de demostración {VentaId}.", id);
+            await ErrorBitacoraAsync(actor, "PAGAR_COMPRA", ex);
+            return BadRequest(new { exito = false, error = ex.Number switch
+            {
+                51038 => "Existencias insuficientes.",
+                51036 => "Un artículo ya no puede venderse.",
+                51022 or 51023 => "Este pedido ya no está pendiente.",
+                _ => "No se pudo confirmar el pago."
+            } });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al confirmar compra {VentaId}.", id);
+            await ErrorBitacoraAsync(actor, "PAGAR_COMPRA", ex);
+            return StatusCode(500, new { exito = false, error = "No se pudo confirmar el pago." });
+        }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AnularCompra(int id)
+    {
+        if (!Actor(out int actor)) return Forbid();
+        try
+        {
+            await _compras.AnularPendienteAsync(actor, id);
+            return Json(new { exito = true, id, mensaje = "Pedido pendiente anulado." });
+        }
+        catch (InvalidOperationException ex) { return BadRequest(new { exito = false, error = ex.Message }); }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al anular compra {VentaId}.", id);
+            await ErrorBitacoraAsync(actor, "ANULAR_COMPRA", ex);
+            return StatusCode(500, new { exito = false, error = "No se pudo anular el pedido." });
+        }
+    }
+
+    private bool Actor(out int id) =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out id) && id > 0;
+
+    private async Task ErrorBitacoraAsync(int actor, string accion, Exception ex)
+    {
+        try { await _compras.RegistrarErrorAsync(actor, accion, ex); }
+        catch (Exception fallo) { _logger.LogError(fallo, "No fue posible auditar el error de compra."); }
     }
 }
