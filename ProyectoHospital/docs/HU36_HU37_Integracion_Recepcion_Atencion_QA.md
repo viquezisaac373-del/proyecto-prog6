@@ -63,14 +63,29 @@ Entorno de prueba local: SQL Server Express, base `Hospital_DB4_Integracion`. Ev
 | Cliente 5 | 3 | Denegado 53093 | Denegado 53093 |
 | Administrador 1 | 5 | Permitido | 1 fila |
 
-Cada procedimiento: 7/7 escenarios aprobados, 0 fallidos, 0 transacciones abiertas. Contexto de usuario simulado en SSMS; falta validación HTTP con sesiones reales. No se afirma seguridad integral ni rendimiento certificado.
+Cada procedimiento: 7/7 escenarios aprobados, 0 fallidos, 0 transacciones abiertas. Contexto de usuario simulado en SSMS; complementado por las pruebas HTTP descritas abajo. No se afirma seguridad integral ni rendimiento certificado.
 
 ### Pendientes antes de aprobación
 
-- Acceso directo HTTP por rol, incluyendo Recepción/Secretaría; no había cuenta activa de Recepción en el diagnóstico. Verificar también consulta por cita no asignada, y modificación de atención ajena.
+- Acceso directo HTTP de Recepción/Secretaría pendiente; no había cuenta activa de Recepción en el diagnóstico. Verificar también modificación de atención ajena.
 - Búsqueda por nombre e identificación, enlace directo por paciente, corrección visual de llave Razor, alerta de revisión, llegada tardía y pruebas de rendimiento.
 - Catálogo de Enfermedades, Medicamentos y Medicacion vacío en la base de integración; bloquea prueba de asociación clínica y cumplimiento del mínimo de 15 enfermedades con tratamientos. Coordinar carga versionada con responsables HU28/HU29.
 - Revisar bitácoras administrativas y registro de errores del buscador; no se ha acreditado persistencia de errores de este SP en BitacoraErrores.
 - `HistorialEstadosCitas` no cubre el flujo compartido; trazabilidad demostrada mediante BitacoraAuditoria. No duplicar mecanismos sin decisión de equipo.
 - La política de llegada tardía sigue pendiente de validación del cliente. No se confirma la verificación del último respaldo por falta de salida aportada.
 - No fusionar a develop hasta revisión y aprobación de QA; este registro no cierra las HU.
+
+### Seguridad HTTP — 05/12/2026
+
+Resultados reportados por el responsable de integración en sesiones reales:
+
+| Cuenta | Ruta | Resultado esperado y obtenido |
+|---|---|---|
+| medicoprueba01 | /AtencionMedica/ExpedientePorPaciente/5 | Permitido |
+| medicoprueba01 | /AtencionMedica/ExpedientePorPaciente/23 | Denegado |
+| medicoprueba01 | /AtencionMedica/Expediente/1 | Denegado |
+| medicoprueba01 | /AtencionMedica/Expediente/3 | Permitido |
+| clienteprueba01 | /AtencionMedica/BuscarExpediente | Acceso denegado |
+| clienteprueba01 | /AtencionMedica/ExpedientePorPaciente/5 | Acceso denegado |
+
+6/6 escenarios HTTP aprobados según reporte; no se capturaron códigos de estado HTTP. Cliente confirmó mensaje de acceso denegado en ambas rutas. No equivale a auditoría integral de seguridad. Pendientes: Recepción/Secretaría y acciones de escritura no autorizadas.
