@@ -111,6 +111,40 @@
             </div>
         }
 
+
+        @if (accesoClinico)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Medicamentos</h2>
+                    <p>Consultar y gestionar el catálogo de medicamentos, sus indicaciones y restricciones.</p>
+                    <a asp-controller="Medicamentos" asp-action="Index"
+                       class="btn btn-primary mt-auto">Consultar medicamentos</a>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Enfermedades</h2>
+                    <p>Consultar enfermedades, tratamientos e indicaciones asociadas.</p>
+                    <a asp-controller="Enfermedades" asp-action="Index"
+                       class="btn btn-primary mt-auto">Ver enfermedades</a>
+                </div>
+            </div>
+        }
+
+        @if (esAdmin || esMedico)
+        {
+            <div class="col-md-4">
+                <div class="border rounded bg-white p-4 h-100 d-flex flex-column">
+                    <h2 class="h5">Medicaciones</h2>
+                    <p>Gestionar las asociaciones entre enfermedades y medicamentos.</p>
+                    <a asp-controller="Medicacion" asp-action="Index"
+                       class="btn btn-primary mt-auto">Ver medicaciones</a>
+                </div>
+            </div>
+        }
+
         @if (esMedico)
         {
             <div class="col-md-4">
@@ -193,12 +227,4 @@
         }
 
     </div>
-
-    @if (accesoClinico)
-    {
-        <p class="text-muted small mt-4">
-            La sección de medicamentos no se ofrece todavía porque su
-            mantenimiento permanece pendiente de integración.
-        </p>
-    }
 </div>

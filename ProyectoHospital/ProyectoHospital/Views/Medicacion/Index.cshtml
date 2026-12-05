@@ -1,0 +1,58 @@
+﻿@model List<ProyectoHospital.Models.MedicacionViewModel>
+
+@{
+    ViewData["Title"] = "Medicamentos por enfermedad";
+}
+
+<div class="container mt-4">
+
+    <h2>Medicamentos asociados a enfermedades</h2>
+
+    <p class="text-muted">
+        Consulta las asociaciones registradas en el sistema.
+    </p>
+
+    <p>
+        <a asp-controller="Medicacion" asp-action="Crear" class="btn btn-primary">
+            Nueva asociación
+        </a>
+    </p>
+
+    @if (Model == null || !Model.Any())
+    {
+        <div class="alert alert-warning">
+            No existen asociaciones entre medicamentos y enfermedades.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped">
+                <thead class="table-light">
+                    <tr>
+                        <th>Enfermedad</th>
+                        <th>Medicamento</th>
+                        <th>Dosis registrada</th>
+                        <th>Periodicidad</th>
+                        <th>Intervalo (horas)</th>
+                        <th>Tiempo de medicación</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>@item.Enfermedad</td>
+                            <td>@item.Medicamento</td>
+                            <td>@(item.Dosis ?? "No especificada")</td>
+                            <td>@(item.Periodicidad ?? "No especificada")</td>
+                            <td>@(item.IntervaloHoras?.ToString() ?? "No especificado")</td>
+                            <td>@(item.TiempoMedicacion ?? "No especificado")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+</div>

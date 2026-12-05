@@ -1,0 +1,120 @@
+﻿@model ProyectoHospital.Models.ViewModels.MedicacionFormViewModel
+
+@{
+    ViewData["Title"] = "Asociar medicamentos y enfermedades";
+}
+
+<div class="container mt-4">
+
+    <h2>Asociar medicamento con enfermedad</h2>
+
+    <p class="text-muted">
+        Seleccione una enfermedad y el medicamento que desea asociar.
+    </p>
+
+    @if (TempData["Exito"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["Exito"]
+        </div>
+    }
+
+    <div asp-validation-summary="ModelOnly"
+         class="alert alert-danger"></div>
+
+    <form asp-action="Crear" method="post">
+
+        @Html.AntiForgeryToken()
+
+        <div class="mb-3">
+            <label asp-for="EnfermedadId" class="form-label">
+                Enfermedad
+            </label>
+
+            <select asp-for="EnfermedadId"
+                    asp-items="Model.Enfermedades"
+                    class="form-select">
+                <option value="">Seleccione una enfermedad</option>
+            </select>
+
+            <span asp-validation-for="EnfermedadId"
+                  class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="MedicamentoId" class="form-label">
+                Medicamento
+            </label>
+
+            <select asp-for="MedicamentoId"
+                    asp-items="Model.Medicamentos"
+                    class="form-select">
+                <option value="">Seleccione un medicamento</option>
+            </select>
+
+            <span asp-validation-for="MedicamentoId"
+                  class="text-danger"></span>
+        </div>
+
+        <hr />
+
+        <h5>Datos del tratamiento</h5>
+
+        <div class="mb-3">
+            <label asp-for="Dosis" class="form-label"></label>
+            <input asp-for="Dosis"
+                   class="form-control"
+                   placeholder="Ejemplo: 500 mg" />
+            <span asp-validation-for="Dosis"
+                  class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Periodicidad" class="form-label"></label>
+            <input asp-for="Periodicidad"
+                   class="form-control"
+                   placeholder="Ejemplo: Cada día" />
+            <span asp-validation-for="Periodicidad"
+                  class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="IntervaloHoras" class="form-label">
+                Intervalo en horas
+            </label>
+            <input asp-for="IntervaloHoras"
+                   type="number"
+                   class="form-control"
+                   min="1"
+                   max="168" />
+            <span asp-validation-for="IntervaloHoras"
+                  class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="TiempoMedicacion" class="form-label">
+                Tiempo de medicación
+            </label>
+            <input asp-for="TiempoMedicacion"
+                   class="form-control"
+                   placeholder="Ejemplo: Según indicación médica" />
+            <span asp-validation-for="TiempoMedicacion"
+                  class="text-danger"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            Guardar asociación
+        </button>
+
+        <a asp-controller="Medicacion"
+           asp-action="Index"
+           class="btn btn-secondary">
+            Consultar asociaciones
+        </a>
+
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

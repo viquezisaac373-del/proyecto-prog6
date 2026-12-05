@@ -1,0 +1,172 @@
+﻿@model EnfermedadFormViewModel
+
+@{
+    bool editando = Model.Id > 0;
+    ViewData["Title"] = editando ? "Editar enfermedad" : "Registrar enfermedad";
+}
+
+<div class="container my-4 mb-5">
+
+    <header class="mb-4">
+        <h1 class="h3">@ViewData["Title"]</h1>
+        <p class="text-muted">
+            Los campos marcados con * son obligatorios.
+        </p>
+    </header>
+
+    <div asp-validation-summary="ModelOnly"
+         class="text-danger mb-3"
+         role="alert"></div>
+
+    <form asp-action="@(editando ? "Editar" : "Crear")"
+          asp-route-id="@(editando ? Model.Id : (int?)null)"
+          method="post"
+          asp-antiforgery="true">
+
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="Huella" />
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+
+                <div class="row g-3">
+
+                    <!-- Nombre -->
+                    <div class="col-md-8">
+                        <label asp-for="Nombre" class="form-label"></label>
+                        <span class="text-danger">*</span>
+
+                        <input asp-for="Nombre"
+                               class="form-control"
+                               maxlength="150"
+                               required
+                               autofocus />
+
+                        <span asp-validation-for="Nombre"
+                              class="text-danger"></span>
+                    </div>
+
+                    <!-- Código CIE-10 -->
+                    <div class="col-md-4">
+                        <label asp-for="CodigoCIE10" class="form-label"></label>
+
+                        <input asp-for="CodigoCIE10"
+                               class="form-control"
+                               maxlength="10"
+                               placeholder="Ej.: I10, E11.9" />
+
+                        <span asp-validation-for="CodigoCIE10"
+                              class="text-danger"></span>
+                    </div>
+
+                    <!-- Especialidad -->
+                    <div class="col-md-6">
+                        <label asp-for="Especialidad" class="form-label"></label>
+                        <span class="text-danger">*</span>
+
+                        <input asp-for="Especialidad"
+                               class="form-control"
+                               maxlength="100"
+                               list="lista-especialidades"
+                               autocomplete="off"
+                               required />
+
+                        <datalist id="lista-especialidades">
+                            @foreach (var especialidad in Model.EspecialidadesSugeridas)
+                            {
+                                <option value="@especialidad"></option>
+                            }
+                        </datalist>
+
+                        <span asp-validation-for="Especialidad"
+                              class="text-danger"></span>
+
+                        <div class="form-text">
+                            Puede seleccionar una especialidad existente o escribir una nueva.
+                        </div>
+                    </div>
+
+                    <!-- Descripción -->
+                    <div class="col-12">
+                        <label asp-for="Descripcion" class="form-label"></label>
+
+                        <textarea asp-for="Descripcion"
+                                  class="form-control"
+                                  rows="3"
+                                  maxlength="400"></textarea>
+
+                        <span asp-validation-for="Descripcion"
+                              class="text-danger"></span>
+                    </div>
+
+                    <!-- Síntomas -->
+                    <div class="col-12">
+                        <label asp-for="Sintomas" class="form-label"></label>
+
+                        <textarea asp-for="Sintomas"
+                                  class="form-control"
+                                  rows="2"
+                                  maxlength="300"></textarea>
+
+                        <span asp-validation-for="Sintomas"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="TratamientoGeneral" class="form-label"></label>
+
+                        <textarea asp-for="TratamientoGeneral"
+                                  class="form-control"
+                                  rows="4"
+                                  maxlength="500"></textarea>
+
+                        <span asp-validation-for="TratamientoGeneral"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Prevencion" class="form-label"></label>
+
+                        <textarea asp-for="Prevencion"
+                                  class="form-control"
+                                  rows="4"
+                                  maxlength="500"></textarea>
+
+                        <span asp-validation-for="Prevencion"
+                              class="text-danger"></span>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <button type="submit" class="btn btn-primary">
+                @(editando ? "Guardar cambios" : "Registrar enfermedad")
+            </button>
+
+            @if (editando)
+            {
+                <a asp-action="Detalle"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-secondary">
+                    Cancelar
+                </a>
+            }
+            else
+            {
+                <a asp-action="Index"
+                   class="btn btn-outline-secondary">
+                    Cancelar
+                </a>
+            }
+
+        </div>
+
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
