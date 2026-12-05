@@ -68,9 +68,9 @@ Cada procedimiento: 7/7 escenarios aprobados, 0 fallidos, 0 transacciones abiert
 ### Pendientes antes de aprobación
 
 - Acceso directo HTTP de Recepción/Secretaría pendiente; no había cuenta activa de Recepción en el diagnóstico. Verificar también modificación de atención ajena.
-- Búsqueda por nombre e identificación, enlace directo por paciente, corrección visual de llave Razor, alerta de revisión, llegada tardía y pruebas de rendimiento.
-- Catálogo de Enfermedades, Medicamentos y Medicacion vacío en la base de integración; bloquea prueba de asociación clínica y cumplimiento del mínimo de 15 enfermedades con tratamientos. Coordinar carga versionada con responsables HU28/HU29.
-- Revisar bitácoras administrativas y registro de errores del buscador; no se ha acreditado persistencia de errores de este SP en BitacoraErrores.
+- Alerta de revisión y llegada tardía pendientes; búsqueda por nombre/identificación, enlace directo, llave Razor y mediciones iniciales documentadas abajo.
+- Catálogo inicialmente vacío; 15 enfermedades recuperadas mediante seed versionado y asociación clínica comprobada. Medicamentos y Medicacion siguen pendientes de carga y validación; no se acredita cumplimiento completo de HU28/HU29.
+- Visualización básica de bitácoras y persistencia de errores del buscador verificadas; faltan pruebas exhaustivas de filtros y roles.
 - `HistorialEstadosCitas` no cubre el flujo compartido; trazabilidad demostrada mediante BitacoraAuditoria. No duplicar mecanismos sin decisión de equipo.
 - La política de llegada tardía sigue pendiente de validación del cliente. No se confirma la verificación del último respaldo por falta de salida aportada.
 - No fusionar a develop hasta revisión y aprobación de QA; este registro no cierra las HU.
@@ -89,3 +89,23 @@ Resultados reportados por el responsable de integración en sesiones reales:
 | clienteprueba01 | /AtencionMedica/ExpedientePorPaciente/5 | Acceso denegado |
 
 6/6 escenarios HTTP aprobados según reporte; no se capturaron códigos de estado HTTP. Cliente confirmó mensaje de acceso denegado en ambas rutas. No equivale a auditoría integral de seguridad. Pendientes: Recepción/Secretaría y acciones de escritura no autorizadas.
+
+### Regresión funcional, trazabilidad y catálogo — 05/12/2026
+
+Evidencia aportada por el responsable de integración mediante capturas y resultados SQL:
+
+- Buscador: nombre completo y parcial, identificación, paciente no autorizado, nombre inexistente, ID inválido (54813), apertura desde enlace y limpieza: 8/8. Llave Razor sobrante no reproducida.
+- Bitácoras administrativas: visualización de Accesos (122), Acciones (147), Errores (18) y Notificaciones (15) en la captura de esa ronda. No implica aprobación de todos los filtros.
+- Notificaciones del médico usuario 3: cuatro registros pasan de FechaLectura NULL a fecha registrada; notificaciones del administrador permanecen nuevas en la captura.
+- Migración `20261205_HU37_ErroresBuscador_SOLO_INTEGRACION.sql` (commit d410668): instalada; errores 54813 y 53093 persistidos como ErrorId 19 y 20, sin datos de búsqueda en mensajes, cero transacciones abiertas.
+- Medición inicial STATISTICS TIME/IO: vw_EsperaCitas 0 ms reportados (3 lecturas lógicas), buscador por ID 69 ms, por nombre 58 ms, expediente 120 ms. Cumplen límites 10 ms / 2000 ms en esta ejecución y volumen de prueba; no certifican carga ni todos los objetos.
+- Seed `20261205_CatalogoClinicoInicial.sql` (ddcf203): segunda ejecución 0 insertadas, 15 de origen, 15 encontradas, 0 transacciones abiertas. CIE-10 sin registrar y asociaciones farmacológicas pendientes.
+
+### Integración clínica de enfermedad — cita #2
+
+- Selector mostró las 15 enfermedades. Médico usuario 3 inició atención el 05/12 a las 02:06:11; guardó diagnóstico ficticio con enfermedad 14 (Migrana); finalizó a las 02:10:30, estado Atendida, sin control requerido.
+- Paciente 3: episodio activo 1 en PacientesEnfermedades, EnfermedadId 14, fecha de identificación 05/12/2026; HistorialMedico ID 2, evolución vinculada a cita 2. Expediente muestra enfermedad, consulta e historial.
+- Auditoría 163 (guardar información), 165 (finalizar), 166 (evolución), 167 (episodio), 169 (consulta). Transacciones abiertas 0. No se acredita idempotencia de episodios ni modificaciones ajenas con esta prueba.
+- Flujo de llegada anterior a medianoche y atención posterior completado: espera 4 h 22 min 54 s, atención 4 min 19 s. Datos ficticios de QA, no indicadores operativos reales.
+
+Pendientes: alerta específica de revisión, permisos reales de Recepción/Secretaría, modificación clínica no autorizada, catálogo farmacológico y asociaciones, política de puntualidad, revisión final del PR. No fusionar automáticamente.
