@@ -1,0 +1,52 @@
+﻿@model IReadOnlyList<ProyectoHospital.Models.ViewModels.CitaDashboardFila>
+@{
+    bool espera = ViewData["MostrarEspera"] as bool? == true;
+    bool fechaCompleta = ViewData["FechaCompleta"] as bool? == true;
+    string vacio = ViewData["Vacio"] as string ?? "Sin registros.";
+}
+@if (Model.Count == 0)
+{
+    <p class="text-muted text-center py-3 mb-0">@vacio</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>@(fechaCompleta ? "Fecha" : "Hora")</th>
+                    <th>Paciente</th>
+                    <th>Médico</th>
+                    <th>Estado</th>
+                    @if (espera)
+                    {
+                        <th class="text-end">Espera</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model)
+                {
+                    <tr>
+                        <td>
+                            @(fechaCompleta ? c.FechaHora.ToString("dd/MM HH:mm") : c.FechaHora.ToString("HH:mm"))
+                            @if (c.TipoCita == "Emergencia")
+                            {
+                                <span class="badge text-bg-danger ms-1">Emergencia</span>
+                            }
+                        </td>
+                        <td>@c.Paciente</td>
+                        <td>@c.Medico</td>
+                        <td><partial name="_EstadoBadge" model="c.Estado" /></td>
+                        @if (espera)
+                        {
+                            <td class="text-end @(c.MinutosEspera > 60 ? "text-danger fw-semibold" : "")">
+                                @(c.MinutosEspera is int m ? $"{m} min" : "—")
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

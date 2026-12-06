@@ -1,0 +1,53 @@
+﻿@model ProyectoHospital.Models.ViewModels.DashboardRecepcionDatos
+<div class="row g-3 mb-4">
+    @foreach (var k in Model.Kpis)
+    {
+        <partial name="_Kpi" model="k" />
+    }
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-clock-history me-1"></i>Citas de hoy pendientes de llegada</div>
+            @{
+                ViewData["Vacio"] = "No hay pacientes pendientes de llegar."; ViewData["MostrarEspera"] = false; ViewData["FechaCompleta"] = false;
+            }
+            <partial name="_TablaCitas" model="Model.PendientesDeLlegar" />
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-box-arrow-in-right me-1"></i>Últimas llegadas de pacientes</div>
+            @{
+                ViewData["Vacio"] = "Aún no han llegado pacientes hoy."; ViewData["MostrarEspera"] = true; ViewData["FechaCompleta"] = false;
+            }
+            <partial name="_TablaCitas" model="Model.LlegadasHoy" />
+        </div>
+    </div>
+</div>
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-door-open me-1"></i>Visitantes dentro del hospital</span>
+        <a asp-controller="Visitantes" asp-action="Index" class="small">Ver visitas</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Visitante</th><th>Paciente visitado</th><th>Entrada</th><th class="text-end">Tiempo dentro</th></tr></thead>
+            <tbody>
+                @foreach (var v in Model.VisitantesDentro)
+                {
+                    <tr>
+                        <td>@v.Visitante</td>
+                        <td>@(v.Paciente ?? "—")</td>
+                        <td>@v.Entrada.ToString("dd/MM HH:mm")</td>
+                        <td class="text-end">@(v.Minutos / 60)h @(v.Minutos % 60)m</td>
+                    </tr>
+                }
+                @if (Model.VisitantesDentro.Count == 0)
+                {
+                    <tr><td colspan="4" class="text-muted text-center py-3">No hay visitantes dentro.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
