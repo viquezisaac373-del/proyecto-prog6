@@ -1,0 +1,77 @@
+@model VentaDetalleViewModel
+<div class="modal-header">
+    <h2 class="modal-title h5" id="detalleCompraTitulo">Pedido #@Model.VentaId — @Model.Estado</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+</div>
+<div class="modal-body">
+    <div class="alert d-none no-imprimir" role="alert" data-compra-feedback></div>
+    <section>
+        <h3 class="h5">Hospinomenal — @(Model.Estado == "Pagada" ? "Comprobante interno" : "Detalle del pedido")</h3>
+        <p class="small text-muted">Operación académica. Los comprobantes internos no son facturas electrónicas.</p>
+        @if (Model.Estado == "Anulada")
+        {
+            <div class="alert alert-secondary">Pedido anulado. No se registró ningún pago ni se generó una salida de inventario por este pedido.</div>
+        }
+        <dl class="row">
+            <dt class="col-sm-4">Pedido</dt><dd class="col-sm-8">#@Model.VentaId — @Model.Estado</dd>
+            <dt class="col-sm-4">Fecha</dt><dd class="col-sm-8">@Model.Fecha.ToString("dd/MM/yyyy HH:mm")</dd>
+            <dt class="col-sm-4">Cliente</dt><dd class="col-sm-8">@Model.Cliente</dd>
+            <dt class="col-sm-4">Identificación</dt><dd class="col-sm-8">@(Model.IdentificacionCliente ?? "Sin dato")</dd>
+            @if(Model.Estado=="Pagada")
+            {
+                <dt class="col-sm-4">Comprobante</dt><dd class="col-sm-8">@Model.FacturaInterna</dd>
+                <dt class="col-sm-4">Medio simulado</dt><dd class="col-sm-8">@Model.MetodoPago</dd>
+                <dt class="col-sm-4">Fecha pago</dt><dd class="col-sm-8">@Model.FechaFactura?.ToString("dd/MM/yyyy HH:mm")</dd>
+            }
+        </dl>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead><tr><th>Producto</th><th class="text-end">Cantidad</th><th class="text-end">Precio</th><th class="text-end">Total</th></tr></thead>
+                <tbody>
+                @foreach(var l in Model.Lineas)
+                {
+                    <tr><td>@l.Producto</td><td class="text-end">@l.Cantidad</td><td class="text-end">₡@l.Precio.ToString("N2")</td><td class="text-end">₡@l.Total.ToString("N2")</td></tr>
+                }
+                </tbody>
+                <tfoot>
+                    <tr><th colspan="3" class="text-end">Subtotal</th><td class="text-end">₡@Model.Subtotal.ToString("N2")</td></tr>
+                    <tr><th colspan="3" class="text-end">Descuento</th><td class="text-end">-₡@Model.Descuento.ToString("N2")</td></tr>
+                    <tr><th colspan="3" class="text-end">Impuesto (@Model.ImpuestoPct.ToString("N2")%)</th><td class="text-end">₡@Model.Impuesto.ToString("N2")</td></tr>
+                    <tr><th colspan="3" class="text-end">@(Model.Estado == "Pagada" ? "Total pagado" : Model.Estado == "Anulada" ? "Importe del pedido anulado (no cobrado)" : "Total pendiente (no cobrado)")</th><th class="text-end">₡@Model.Total.ToString("N2")</th></tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
+    @if(Model.Estado=="Pendiente")
+    {
+        <div class="alert alert-warning no-imprimir"><strong>Pago de demostración:</strong>
+            no se realiza ningún cargo real. Al confirmar se registra el pago y se descuenta el stock.</div>
+        <form asp-controller="CuentaCliente" asp-action="PagarCompra" asp-antiforgery="true" method="post"
+              data-operacion-compra class="row g-2 align-items-end mb-3 no-imprimir">
+            <input type="hidden" name="id" value="@Model.VentaId" />
+            <div class="col-sm-6">
+                <label class="form-label" for="metodoDemo">Método simulado</label>
+                <select id="metodoDemo" name="metodoPago" class="form-select" required>
+                    <option value="">Seleccione...</option>
+                    <option value="Tarjeta">Tarjeta</option>
+                    <option value="SINPE">SINPE</option>
+                    <option value="Transferencia">Transferencia</option>
+                    <option value="Efectivo">Efectivo</option>
+                </select>
+            </div>
+            <div class="col-sm-6">
+                <button type="submit" class="btn btn-success w-100"
+                        data-confirmar="¿Confirmar pago simulado sin cargo real?">Confirmar pago simulado</button>
+            </div>
+        </form>
+        <form asp-controller="CuentaCliente" asp-action="AnularCompra" method="post" asp-antiforgery="true"
+              data-operacion-compra class="no-imprimir">
+            <input type="hidden" name="id" value="@Model.VentaId" />
+            <button type="submit" class="btn btn-outline-danger" data-confirmar="¿Anular pedido pendiente?">Anular pedido</button>
+        </form>
+    }
+</div>
+<div class="modal-footer no-imprimir">
+    @if(Model.Estado=="Pagada") { <button type="button" class="btn btn-primary" data-imprimir-compra>Imprimir comprobante</button> }
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+</div>

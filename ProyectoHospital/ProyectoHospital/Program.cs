@@ -61,6 +61,10 @@ builder.Services.AddScoped<
 // HU25: cliente SOAP de consultas semanales de horarios médicos.
 builder.Services.AddScoped<ProyectoHospital.Services.HorariosMedicosWcfClient>();
 
+// HU33: ventas y compras de clientes.
+builder.Services.AddScoped<ProyectoHospital.Repositories.VentaRepository>();
+builder.Services.AddScoped<ProyectoHospital.Repositories.ClienteComprasRepository>();
+
 
 // Alta, consulta y gestión de nacimientos.
 builder.Services.AddScoped<
