@@ -1,0 +1,76 @@
+﻿@model ProyectoHospital.Models.ViewModels.DashboardMedicoDatos
+@if (!Model.MedicoVinculado)
+{
+    <div class="alert alert-warning">
+        Su usuario no está vinculado a un médico activo. Solicite al administrador que lo vincule para ver su agenda.
+    </div>
+    return;
+}
+<div class="row g-3 mb-4">
+    @foreach (var k in Model.Kpis)
+    {
+        <partial name="_Kpi" model="k" />
+    }
+</div>
+
+@if (Model.Emergencias.Count > 0)
+{
+    <div class="alert alert-danger" role="alert">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        <strong>@Model.Emergencias.Count emergencia(s) activa(s):</strong>
+        @string.Join(", ", Model.Emergencias.Select(e => $"{e.Paciente} ({e.FechaHora:HH:mm})"))
+    </div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-calendar-week me-1"></i>Mi agenda de hoy</span>
+                <a asp-controller="AtencionMedica" asp-action="Index" class="small">Ir a atención médica</a>
+            </div>
+            @{
+                ViewData["Vacio"] = "No tiene citas para hoy."; ViewData["MostrarEspera"] = true; ViewData["FechaCompleta"] = false;
+            }
+            <partial name="_TablaCitas" model="Model.AgendaHoy" />
+        </div>
+    </div>
+    <div class="col-lg-5 d-flex flex-column gap-3">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-hourglass-split me-1"></i>Pacientes en espera</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var c in Model.EnEspera)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>@c.Paciente</span>
+                        <span class="badge text-bg-@(c.MinutosEspera > 60 ? "danger" : "warning")">@(c.MinutosEspera ?? 0) min</span>
+                    </li>
+                }
+                @if (Model.EnEspera.Count == 0)
+                {
+                    <li class="list-group-item text-muted">Nadie en espera.</li>
+                }
+            </ul>
+        </div>
+        <div class="card">
+            <div class="card-header"><i class="bi bi-arrow-repeat me-1"></i>Seguimientos pendientes</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var s in Model.Seguimientos)
+                {
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div>@s.Paciente</div>
+                            <div class="small text-muted">Control sugerido: @s.FechaControl.ToString("dd/MM/yyyy")</div>
+                        </div>
+                        <a asp-controller="AtencionMedica" asp-action="Seguimiento" asp-route-id="@s.CitaId"
+                           class="btn btn-sm btn-outline-primary">Programar</a>
+                    </li>
+                }
+                @if (Model.Seguimientos.Count == 0)
+                {
+                    <li class="list-group-item text-muted">Sin controles pendientes.</li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>

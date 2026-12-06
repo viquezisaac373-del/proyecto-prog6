@@ -1,0 +1,13 @@
+﻿@model string
+@{
+    string clase = Model switch
+    {
+        "Atendida" => "success",
+        "EnAtencion" => "primary",
+        "EnEspera" => "warning",
+        "Cancelada" => "secondary",
+        "NoAsistio" => "danger",
+        _ => "info"
+    };
+}
+<span class="badge text-bg-@clase">@Model</span>
