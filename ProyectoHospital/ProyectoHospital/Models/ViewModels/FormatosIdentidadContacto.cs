@@ -20,6 +20,22 @@ public static class FormatosIdentidadContacto
     public static bool DimexValido(string? valor) =>
         valor is not null && Regex.IsMatch(valor, Dimex);
 
+    public static string MostrarTelefono(string? valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor)) return "—";
+        string limpio = valor.Replace(" ", "").Replace("-", "");
+        if (limpio.StartsWith("506", StringComparison.Ordinal) && limpio.Length == 11)
+            limpio = limpio[3..];
+        if (Regex.IsMatch(limpio, @"^[245678][0-9]{7}$"))
+            return $"+506 {limpio[..4]}-{limpio[4..]}";
+        if (Regex.IsMatch(valor, TelefonoCR))
+        {
+            string local = NormalizarTelefonoCR(valor);
+            return $"+506 {local[..4]}-{local[4..]}";
+        }
+        return valor;
+    }
+
     // Utilizar únicamente después de validar el formato.
     public static string NormalizarIdentificacion(string valor) => valor.Replace("-", "");
     public static string NormalizarTelefonoCR(string valor)

@@ -63,12 +63,12 @@ public sealed class CrearUsuarioViewModel
 
     [Required(ErrorMessage = "Indique el nombre.")]
     [StringLength(100)]
-    [RegularExpression(@"^[\p{L}\p{M}][\p{L}\p{M} .\-’\x27]*$", ErrorMessage = "Ingrese un nombre válido, sin números.")]
+    [RegularExpression(@"^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .\-’\x27]*$", ErrorMessage = "Ingrese un nombre válido, sin números.")]
     public string Nombre { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Indique los apellidos.")]
     [StringLength(150)]
-    [RegularExpression(@"^[\p{L}\p{M}][\p{L}\p{M} .\-’\x27]*$", ErrorMessage = "Ingrese apellidos válidos, sin números.")]
+    [RegularExpression(@"^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .\-’\x27]*$", ErrorMessage = "Ingrese apellidos válidos, sin números.")]
     public string Apellidos { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Indique el teléfono.")]

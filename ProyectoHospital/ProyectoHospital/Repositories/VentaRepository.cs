@@ -100,6 +100,8 @@ FROM dbo.Inventario i
 JOIN dbo.vw_StockInventario s ON s.InventarioId = i.InventarioId
 WHERE i.Activo = 1 AND i.Vendible = 1 AND i.PrecioVenta > 0
   AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento >= CONVERT(date,SYSDATETIME()))
+  AND NOT EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+AND (COALESCE(i.Categoria,N'')<>N'Medicamentos' OR EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND med.Activo=1))
   AND s.StockActual > 0
 ORDER BY i.Nombre_del_Producto, i.InventarioId;";
         var lista = new List<ProductoVentaOpcion>();
@@ -167,6 +169,13 @@ ORDER BY i.Nombre_del_Producto, i.InventarioId;";
                 @"SELECT COUNT(1) FROM dbo.Usuarios WITH (UPDLOCK, HOLDLOCK)
                   WHERE UsuarioId=@Id AND Activo=1;",
                 actorId, "La sesión del administrador ya no está activa.");
+
+            if (form.Vendible)
+                await ExigirExistenciaAsync(cn, tx, @"SELECT COUNT(1) FROM dbo.Inventario i WITH (UPDLOCK,HOLDLOCK)
+                    WHERE i.InventarioId=@Id AND i.Activo=1
+                    AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento>=CONVERT(date,SYSDATETIME()))
+                    AND NOT EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+AND (COALESCE(i.Categoria,N'')<>N'Medicamentos' OR EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND med.Activo=1))", form.InventarioId, "El producto no cumple las condiciones de venta: revise vencimiento, receta y registro clínico.");
 
             const string sql = @"
 UPDATE dbo.Inventario
@@ -267,6 +276,8 @@ FROM dbo.Inventario i WITH (UPDLOCK, HOLDLOCK)
 JOIN dbo.vw_StockInventario s ON s.InventarioId=i.InventarioId
 WHERE i.InventarioId=@Id AND i.Activo=1 AND i.Vendible=1
   AND i.PrecioVenta>0
+  AND NOT EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+AND (COALESCE(i.Categoria,N'')<>N'Medicamentos' OR EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND med.Activo=1))
   AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento>=CONVERT(date,SYSDATETIME()));";
                 using var cmd = new SqlCommand(sqlProducto, cn, tx);
                 cmd.Parameters.Add("@Id", SqlDbType.Int).Value = item.InventarioId;

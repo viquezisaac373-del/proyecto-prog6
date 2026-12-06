@@ -262,6 +262,8 @@ WHERE EnfermedadId = @Id;";
         if (prevencion?.Length > 500)
             throw new InvalidOperationException("La prevención supera los 500 caracteres.");
 
+        if (descripcion is null || sintomas is null || tratamiento is null)
+            throw new InvalidOperationException("Complete descripción, síntomas y tratamiento general.");
         ValidacionesCatalogo.ExigirTexto(descripcion, "Descripción");
         ValidacionesCatalogo.ExigirTexto(sintomas, "Síntomas");
         ValidacionesCatalogo.ExigirTexto(tratamiento, "Tratamiento general");
