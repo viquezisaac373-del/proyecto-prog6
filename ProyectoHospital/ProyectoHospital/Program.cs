@@ -10,6 +10,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Configuración de MVC.
 builder.Services.AddControllersWithViews();
 
+// Protección global, también activa en QA.
+builder.Services.AddExceptionHandler<ProyectoHospital.Services.ManejadorGlobalExcepciones>();
+builder.Services.AddProblemDetails();
+
 // HU09: Registrar el repositorio de pacientes.
 // Debe realizarse ANTES de builder.Build() para
 // permitir su uso mediante inyección de dependencias.
@@ -157,10 +161,11 @@ builder.Services.AddAuthorization(options =>
 // Construir la aplicación después de registrar los servicios.
 var app = builder.Build();
 
-// Configuración del entorno.
+// No mostrar detalles técnicos al usuario, incluso en Development.
+app.UseExceptionHandler();
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
