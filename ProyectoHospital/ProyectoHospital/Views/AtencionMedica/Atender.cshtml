@@ -153,19 +153,13 @@
             </form>
         }
 
-        @if (cita.Estado == "Programada" ||
-             cita.Estado == "EnEspera" ||
-             cita.Estado == "EnAtencion")
-        {
-            <a asp-action="Expediente"
-               asp-route-id="@cita.CitaId"
-               class="btn btn-outline-primary">
+        <a asp-action="Expediente"
+           asp-route-id="@cita.CitaId"
+           class="btn btn-outline-primary">
 
-                Consultar expediente clínico
+            Consultar expediente clínico
 
-            </a>
-        }
-
+        </a>
         @if (cita.Estado == "Atendida" &&
              cita.RequiereControl &&
              !cita.TieneSeguimientoActivo)
@@ -424,7 +418,7 @@
 
         </div>
     }
-    }
+
     <!-- CONSULTA FINALIZADA -->
     @if (cita.Estado == "Atendida")
     {
