@@ -49,6 +49,9 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.AtencionMedicaRepository>();
 
+// HU36: lectura de sala de espera; el registro de llegada utiliza Atención Médica.
+builder.Services.AddScoped<ProyectoHospital.Repositories.RecepcionRepository>();
+
 // Actualización automática de citas vencidas.
 builder.Services.AddHostedService<
     ProyectoHospital.Services.CitasVencidasService>();

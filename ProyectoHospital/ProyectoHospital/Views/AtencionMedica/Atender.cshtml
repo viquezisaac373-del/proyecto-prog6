@@ -153,13 +153,19 @@
             </form>
         }
 
-        <a asp-action="Expediente"
-           asp-route-id="@cita.CitaId"
-           class="btn btn-outline-primary">
+        @if (cita.Estado == "Programada" ||
+             cita.Estado == "EnEspera" ||
+             cita.Estado == "EnAtencion" ||
+             cita.Estado == "Atendida")
+        {
+            <a asp-action="Expediente"
+               asp-route-id="@cita.CitaId"
+               class="btn btn-outline-primary">
 
             Consultar expediente clínico
 
         </a>
+        }
         @if (cita.Estado == "Atendida" &&
              cita.RequiereControl &&
              !cita.TieneSeguimientoActivo)
@@ -406,9 +412,8 @@
             </p>
 
             <p>
-                La llegada debe registrarse como máximo
-                15 minutos antes de la hora programada.
-                No se permiten llegadas tardías.
+                La llegada debe registrarse antes de que la cita
+                sea marcada como inasistencia por el sistema.
             </p>
 
             <p class="mb-0">
