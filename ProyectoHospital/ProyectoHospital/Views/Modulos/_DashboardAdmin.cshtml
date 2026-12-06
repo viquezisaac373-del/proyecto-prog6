@@ -1,0 +1,202 @@
+﻿@model ProyectoHospital.Models.ViewModels.DashboardAdminDatos
+@functions {
+    static string Ini(string n)
+    {
+        var p = n.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (p.Length == 0) return "?";
+        return (p.Length == 1 ? p[0][..1] : $"{p[0][0]}{p[^1][0]}").ToUpperInvariant();
+    }
+    static string ColorEstado(string e) => e switch
+    {
+        "Programada" => "#3f51d8",
+        "EnEspera" => "#f5a30a",
+        "EnAtencion" => "#17b8d9",
+        "Atendida" => "#1a9e9b",
+        "NoAsistio" => "#ee4266",
+        _ => "#aab4c3"
+    };
+    static string TextoEstado(string e) => e switch
+    {
+        "Programada" => "Programadas",
+        "EnEspera" => "En espera",
+        "EnAtencion" => "En atención",
+        "Atendida" => "Atendidas",
+        "NoAsistio" => "No asistió",
+        "Cancelada" => "Canceladas",
+        _ => e
+    };
+}
+@{
+    ViewData["KpiCol"] = "col-6 col-md-4";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var orden = new[] { "Programada", "EnEspera", "EnAtencion", "Atendida", "NoAsistio", "Cancelada" };
+    var estados = Model.CitasHoyPorEstado
+        .OrderBy(x => { int i = Array.IndexOf(orden, x.Nombre); return i < 0 ? 99 : i; })
+        .ToList();
+    int totalEst = estados.Sum(x => x.Total);
+    var partes = new List<string>();
+    double acum = 0;
+    foreach (var e in estados)
+    {
+        double fin = acum + e.Total * 100.0 / totalEst;
+        partes.Add($"{ColorEstado(e.Nombre)} {acum.ToString("0.##", inv)}% {fin.ToString("0.##", inv)}%");
+        acum = fin;
+    }
+    string gradiente = totalEst > 0 ? string.Join(", ", partes) : "#e9eef8 0% 100%";
+
+    int max = Model.CitasUltimos7Dias.Count == 0 ? 1 : Math.Max(1, Model.CitasUltimos7Dias.Max(x => x.Total));
+    int maxEsp = Model.PorEspecialidad.Count == 0 ? 1 : Math.Max(1, Model.PorEspecialidad.Max(x => x.Total));
+}
+
+<div class="row g-3">
+    <div class="col-xxl-9">
+        <div class="row g-3 mb-3">
+            @foreach (var k in Model.Kpis)
+            {
+                <partial name="_Kpi" model="k" />
+            }
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-5">
+                <div class="card h-100">
+                    <div class="card-header">Citas de hoy por estado</div>
+                    <div class="card-body">
+                        <div class="dx-donut" style="background:conic-gradient(@gradiente)">
+                            <div class="hole"><div><b>@totalEst</b><br /><small>Total</small></div></div>
+                        </div>
+                        <ul class="dx-legend mt-3">
+                            @foreach (var e in estados)
+                            {
+                                <li><span class="dx-sw" style="background:@ColorEstado(e.Nombre)"></span>@TextoEstado(e.Nombre)<span class="n">@e.Total</span></li>
+                            }
+                            @if (estados.Count == 0)
+                            {
+                                <li class="text-muted">No hay citas registradas para hoy.</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="card h-100">
+                    <div class="card-header">Citas de los últimos 7 días</div>
+                    <div class="card-body">
+                        <div class="dx-bars">
+                            @foreach (var f in Model.CitasUltimos7Dias)
+                            {
+                                int h1 = (int)Math.Round(f.Total * 100.0 / max);
+                                int h2 = (int)Math.Round(f.Atendidas * 100.0 / max);
+                                <div class="dx-day" title="@f.Fecha.ToString("dd/MM"): @f.Total citas, @f.Atendidas atendidas">
+                                    <div class="dx-pair">
+                                        <span style="height:@(h1)%;background:var(--dx-azul)"></span>
+                                        <span style="height:@(h2)%;background:var(--dx-verde)"></span>
+                                    </div>
+                                    <small>@f.Fecha.ToString("dd/MM")</small>
+                                </div>
+                            }
+                        </div>
+                        <div class="dx-legend-inline">
+                            <span><i style="background:var(--dx-azul)"></i>Citas</span>
+                            <span><i style="background:var(--dx-verde)"></i>Atendidas</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header"><i class="bi bi-bell me-1"></i>Alertas</div>
+                    <ul class="list-group list-group-flush">
+                        @foreach (var a in Model.Alertas)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <span>
+                                    <span class="badge text-bg-@(a.Nivel == "danger" ? "danger" : a.Nivel == "warning" ? "warning" : "info") me-2">@(a.Nivel == "danger" ? "Urgente" : a.Nivel == "warning" ? "Atención" : "Info")</span>@a.Texto
+                                </span>
+                                @if (!string.IsNullOrEmpty(a.Controller))
+                                {
+                                    <a asp-controller="@a.Controller" asp-action="@a.Action" class="small text-nowrap ms-2">Revisar</a>
+                                }
+                            </li>
+                        }
+                        @if (Model.Alertas.Count == 0)
+                        {
+                            <li class="list-group-item text-muted">Sin alertas activas.</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header">Citas por especialidad · 30 días</div>
+                    <div class="card-body">
+                        @foreach (var e in Model.PorEspecialidad)
+                        {
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between small"><span>@e.Nombre</span><strong>@e.Total</strong></div>
+                                <div class="dx-hbar mt-1"><span style="width:@((int)Math.Round(e.Total * 100.0 / maxEsp))%"></span></div>
+                            </div>
+                        }
+                        @if (Model.PorEspecialidad.Count == 0)
+                        {
+                            <p class="text-muted mb-0">Sin citas en el periodo.</p>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (Model.ProductosBajoMinimo.Count > 0)
+        {
+            <div class="card mb-3">
+                <div class="card-header"><i class="bi bi-exclamation-triangle me-1"></i>Productos bajo el mínimo</div>
+                <ul class="list-group list-group-flush">
+                    @foreach (var p in Model.ProductosBajoMinimo)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>@p.Nombre <small class="text-muted">(@p.Codigo)</small></span>
+                            <span class="badge text-bg-danger">@p.StockActual / @p.StockMinimo</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+    <div class="col-xxl-3 d-flex flex-column gap-3">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Médicos disponibles</span><small class="text-muted fw-normal">Hoy</small>
+            </div>
+            <div class="card-body pt-1">
+                @foreach (var m in Model.MedicosHoy)
+                {
+                    <div class="dx-row">
+                        <span class="dx-av">@Ini(m.Medico)</span>
+                        <div class="flex-grow-1">
+                            <div class="t">@m.Medico</div>
+                            <div class="s">@(m.Especialidad ?? "Medicina general")</div>
+                        </div>
+                        <span class="badge text-bg-@(m.Libres == 0 ? "danger" : "success")" title="Espacios libres">@m.Libres</span>
+                    </div>
+                }
+                @if (Model.MedicosHoy.Count == 0)
+                {
+                    <p class="text-muted mb-0">Ningún médico con horario hoy.</p>
+                }
+            </div>
+        </div>
+
+        <div class="dx-hero">
+            <div class="ic"><i class="bi bi-heart-pulse"></i></div>
+            <h3>Resumen del mes</h3>
+            <small>Atención médica acumulada</small>
+            <div class="stats">
+                <div><b>@Model.AtendidasMes</b><small>Citas atendidas</small></div>
+                <div><b>@Model.PacientesMes</b><small>Pacientes</small></div>
+            </div>
+        </div>
+    </div>
+</div>

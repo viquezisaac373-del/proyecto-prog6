@@ -1,0 +1,57 @@
+﻿@model ProyectoHospital.Models.ViewModels.KpiTarjeta
+@{
+    string t = Model.Titulo.ToLowerInvariant();
+    string icono =
+        t.Contains("emergencia") ? "bi-exclamation-triangle" :
+        t.Contains("cancelaci") || t.Contains("no asisti") ? "bi-x-circle" :
+        t.Contains("seguimiento") ? "bi-arrow-repeat" :
+        t.Contains("espera") || t.Contains("pendientes de llegar") ? "bi-hourglass-split" :
+        t.Contains("atendidas") ? "bi-check2-circle" :
+        t.Contains("llegad") ? "bi-box-arrow-in-right" :
+        t.Contains("visit") ? "bi-door-open" :
+        t.Contains("nacimiento") ? "bi-balloon-heart" :
+        t.Contains("usuario") ? "bi-person-gear" :
+        t.Contains("paciente") ? "bi-person-vcard" :
+        t.Contains("inventario") ? "bi-box-seam" :
+        t.Contains("médicos") ? "bi-person-badge" :
+        t.Contains("citas") ? "bi-calendar2-check" : "bi-bar-chart";
+    string color = Model.Variante switch
+    {
+        "danger" => "rosa",
+        "warning" => "naranja",
+        "success" => "verde",
+        "info" => "azul",
+        _ => "cian"
+    };
+    string col = ViewData["KpiCol"] as string ?? "col-6 col-lg-3";
+}
+<div class="@col">
+    @if (!string.IsNullOrEmpty(Model.Controller))
+    {
+        <a class="dx-stat" asp-controller="@Model.Controller" asp-action="@Model.Action">
+            <span class="dx-ic @color"><i class="bi @icono"></i></span>
+            <div>
+                <div class="dx-lbl">@Model.Titulo</div>
+                <div class="dx-num">@Model.Valor</div>
+                @if (!string.IsNullOrEmpty(Model.Detalle))
+                {
+                    <div class="dx-sub">@Model.Detalle</div>
+                }
+            </div>
+        </a>
+    }
+    else
+    {
+        <div class="dx-stat">
+            <span class="dx-ic @color"><i class="bi @icono"></i></span>
+            <div>
+                <div class="dx-lbl">@Model.Titulo</div>
+                <div class="dx-num">@Model.Valor</div>
+                @if (!string.IsNullOrEmpty(Model.Detalle))
+                {
+                    <div class="dx-sub">@Model.Detalle</div>
+                }
+            </div>
+        </div>
+    }
+</div>

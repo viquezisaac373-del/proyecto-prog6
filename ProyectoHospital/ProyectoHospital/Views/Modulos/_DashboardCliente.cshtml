@@ -1,0 +1,65 @@
+﻿@model ProyectoHospital.Models.ViewModels.DashboardClienteDatos
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-calendar-week me-1"></i>Próximas citas</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var c in Model.ProximasCitas)
+                {
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between">
+                            <strong>@c.FechaHora.ToString("dddd dd/MM/yyyy HH:mm", new System.Globalization.CultureInfo("es-CR"))</strong>
+                            <partial name="_EstadoBadge" model="c.Estado" />
+                        </div>
+                        <div>@c.Paciente — @c.Medico@(string.IsNullOrEmpty(c.Especialidad) ? "" : $" ({c.Especialidad})")</div>
+                        @if (!string.IsNullOrWhiteSpace(c.Motivo))
+                        {
+                            <div class="small text-muted">@c.Motivo</div>
+                        }
+                    </li>
+                }
+                @if (!Model.TieneCuentaCliente)
+                {
+                    <li class="list-group-item text-muted">Su usuario aún no está asociado a una cuenta de cliente.</li>
+                }
+                else if (Model.ProximasCitas.Count == 0)
+                {
+                    <li class="list-group-item text-muted">No tiene citas próximas asociadas a su cuenta.</li>
+                }
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>
+                    <i class="bi bi-bell me-1"></i>Notificaciones
+                    @if (Model.NotificacionesNuevas > 0)
+                    {
+                        <span class="badge rounded-pill text-bg-danger ms-1">@Model.NotificacionesNuevas nuevas</span>
+                    }
+                </span>
+                <a asp-controller="Notificaciones" asp-action="Index" class="small">Ver todas</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                @foreach (var n in Model.UltimasNotificaciones)
+                {
+                    <li class="list-group-item small">
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">@n.FechaHora.ToString("dd/MM/yyyy HH:mm")</span>
+                            @if (n.EsNueva)
+                            {
+                                <span class="badge text-bg-danger">nueva</span>
+                            }
+                        </div>
+                        <div class="@(n.EsNueva ? "fw-semibold" : "")">@n.Mensaje</div>
+                    </li>
+                }
+                @if (Model.UltimasNotificaciones.Count == 0)
+                {
+                    <li class="list-group-item text-muted">No tiene notificaciones.</li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
