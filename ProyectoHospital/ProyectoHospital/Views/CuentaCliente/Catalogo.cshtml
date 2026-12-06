@@ -54,7 +54,7 @@
         @if (Model.Pedidos.Count == 0) { <p class="p-3 mb-0">Todavía no ha realizado pedidos desde esta cuenta.</p> }
     </div>
 </div>
-<div class="modal fade" id="nuevaCompraModal" tabindex="-1" aria-labelledby="nuevaCompraTitulo" aria-hidden="true">
+<div class="modal fade" id="nuevaCompraModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="nuevaCompraTitulo" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
@@ -103,7 +103,7 @@
         </div>
     </div>
 </div>
-<div class="modal fade" id="detalleCompraModal" tabindex="-1" aria-labelledby="detalleCompraTitulo" aria-hidden="true">
+<div class="modal fade" id="detalleCompraModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="detalleCompraTitulo" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content" id="detalleCompraContenido"><div class="modal-body">Cargando pedido...</div></div>
     </div>

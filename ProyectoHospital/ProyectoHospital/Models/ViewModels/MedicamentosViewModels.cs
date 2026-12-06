@@ -138,7 +138,7 @@ public sealed class MedicamentoFormViewModel : IValidatableObject
     public decimal PrecioVenta { get; set; }
 
     [Display(Name = "Disponible para la venta")]
-    public bool Vendible { get; set; } = true;
+    public bool Vendible { get; set; }
 
     [DataType(DataType.Date)]
     [Display(Name = "Fecha de vencimiento")]

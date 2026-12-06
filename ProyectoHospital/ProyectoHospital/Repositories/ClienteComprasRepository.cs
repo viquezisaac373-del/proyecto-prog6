@@ -253,6 +253,7 @@ WHERE uc.UsuarioId=@Usuario AND v.VentaId=@Venta AND v.Origen=N'Portal' AND v.Es
                 if(Convert.ToInt32(await cmd.ExecuteScalarAsync())!=1)
                     throw new InvalidOperationException("No existe un pedido propio pendiente.");
             }
+            await VentaRepository.ExigirMedicamentosVendiblesAsync(cn,tx,ventaId);
             using(var cmd=new SqlCommand("dbo.usp_EmitirFactura",cn,tx))
             {
                 cmd.CommandType=CommandType.StoredProcedure;cmd.CommandTimeout=30;
