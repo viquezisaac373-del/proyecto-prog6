@@ -111,15 +111,14 @@
 
                         <label asp-for="NumeroIdentificacion"
                                class="form-label">
-                            Cédula costarricense (9 dígitos)
+                            Cédula física o DIMEX
                         </label>
 
                         <input asp-for="NumeroIdentificacion"
                                class="form-control"
                                inputmode="numeric"
-                               maxlength="@(esEdicion ? 25 : 9)"
-                               pattern="@(esEdicion ? null : "[0-9]{9}")"
-                               oninput="@(esEdicion ? null : "this.value=this.value.replace(/[^0-9]/g, '').slice(0, 9)")"
+                               maxlength="@(esEdicion ? 25 : 12)"
+                               pattern="@(esEdicion ? null : ProyectoHospital.Models.ViewModels.FormatosIdentidadContacto.IdentificacionNumerica)"
                                readonly="@esEdicion" />
                         @if (esEdicion)
                         {

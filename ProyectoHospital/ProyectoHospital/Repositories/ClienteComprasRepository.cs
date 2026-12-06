@@ -168,6 +168,8 @@ FROM dbo.Inventario i WITH(UPDLOCK,HOLDLOCK)
 JOIN dbo.vw_StockInventario s ON s.InventarioId=i.InventarioId
 WHERE i.InventarioId=@Id AND i.Activo=1 AND i.Vendible=1
 AND i.PrecioVenta>0
+AND NOT EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+AND (COALESCE(i.Categoria,N'')<>N'Medicamentos' OR EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND med.Activo=1))
 AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento>=CONVERT(date,SYSDATETIME()));";
             var precios=new Dictionary<int,decimal>();
             foreach(var item in articulos.OrderBy(x=>x.InventarioId))

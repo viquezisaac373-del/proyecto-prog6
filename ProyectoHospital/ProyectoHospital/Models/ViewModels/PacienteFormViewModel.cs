@@ -17,7 +17,7 @@ namespace ProyectoHospital.Models.ViewModels
         public int PacienteId { get; set; }
 
         // IDENTIFICACIÓN
-        // Las ALTAS nuevas solo admiten cédula nacional (9 dígitos).
+        // Las altas admiten cédula física o DIMEX; SQL conserva solo dígitos.
         // En edición conservamos las identificaciones históricas tal como están,
         // porque la edición ordinaria NO modifica este campo en SQL.
         [Required(ErrorMessage = "La identificación es obligatoria.")]
@@ -111,10 +111,10 @@ namespace ProyectoHospital.Models.ViewModels
             ValidationContext validationContext)
         {
             if (PacienteId == 0 && !System.Text.RegularExpressions.Regex.IsMatch(
-                    NumeroIdentificacion ?? "", FormatosIdentidadContacto.CedulaNumerica))
+                    NumeroIdentificacion ?? "", FormatosIdentidadContacto.IdentificacionNumerica))
             {
                 yield return new ValidationResult(
-                    "Para nuevos pacientes ingrese una cédula costarricense de exactamente 9 dígitos.",
+                    "Ingrese una cédula física de 9 dígitos o un DIMEX de 11 o 12 dígitos.",
                     new[] { nameof(NumeroIdentificacion) });
             }
 

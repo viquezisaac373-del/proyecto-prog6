@@ -124,7 +124,7 @@ namespace ProyectoHospital.Repositories
             // IDENTIFICACIÓN
             comando.Parameters.Add(
                 "@NumeroIdentificacion", SqlDbType.NVarChar, 25)
-                .Value = paciente.NumeroIdentificacion.Trim();
+                .Value = FormatosIdentidadContacto.NormalizarIdentificacion(paciente.NumeroIdentificacion.Trim());
 
             // NOMBRE
             comando.Parameters.Add(

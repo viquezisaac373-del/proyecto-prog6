@@ -88,9 +88,9 @@
 
                     <!-- Descripción -->
                     <div class="col-12">
-                        <label asp-for="Descripcion" class="form-label"></label>
+                        <label asp-for="Descripcion" class="form-label"></label> <span class="text-danger">*</span>
 
-                        <textarea asp-for="Descripcion"
+                        <textarea asp-for="Descripcion" required
                                   class="form-control"
                                   rows="3"
                                   maxlength="400"></textarea>
@@ -101,9 +101,9 @@
 
                     <!-- Síntomas -->
                     <div class="col-12">
-                        <label asp-for="Sintomas" class="form-label"></label>
+                        <label asp-for="Sintomas" class="form-label"></label> <span class="text-danger">*</span>
 
-                        <textarea asp-for="Sintomas"
+                        <textarea asp-for="Sintomas" required
                                   class="form-control"
                                   rows="2"
                                   maxlength="300"></textarea>
@@ -113,9 +113,9 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label asp-for="TratamientoGeneral" class="form-label"></label>
+                        <label asp-for="TratamientoGeneral" class="form-label"></label> <span class="text-danger">*</span>
 
-                        <textarea asp-for="TratamientoGeneral"
+                        <textarea asp-for="TratamientoGeneral" required
                                   class="form-control"
                                   rows="4"
                                   maxlength="500"></textarea>
