@@ -9,6 +9,7 @@
     bool esCliente = User.IsInRole("Cliente");
 
     bool accesoCitas = esAdmin || esMedico || esSecretaria || esRecepcion;
+    bool accesoEmergencias = esAdmin || esMedico || esSecretaria || esRecepcion;
     bool accesoClinico = esAdmin || esMedico || esSecretaria;
     bool accesoNotificaciones = !esAdmin &&
         (esMedico || esSecretaria || esRecepcion || esCliente);
@@ -57,6 +58,20 @@
                        title="Registrar, consultar, reprogramar y cancelar citas">
                         <i class="bi bi-calendar2-check"></i><span>Citas médicas</span>
                     </a>
+                    @if (esAdmin || esSecretaria || esRecepcion)
+                    {
+                        <a class="dx-link" asp-controller="Recepcion" asp-action="Index"
+                           title="Registrar llegadas y consultar pacientes en espera">
+                            <i class="bi bi-people"></i><span>Recepción y sala de espera</span>
+                        </a>
+                    }
+                    @if (accesoEmergencias)
+                    {
+                        <a class="dx-link" asp-controller="Emergencias" asp-action="Index"
+                           title="Gestionar emergencias médicas y citas prioritarias">
+                            <i class="bi bi-exclamation-triangle"></i><span>Emergencias</span>
+                        </a>
+                    }
                     @if (esAdmin || esMedico)
                     {
                         <a class="dx-link" asp-controller="AtencionMedica" asp-action="Index"
@@ -109,6 +124,15 @@
                             <i class="bi bi-prescription2"></i><span>Medicaciones</span>
                         </a>
                     }
+                }
+
+                @if (esAdmin || esSecretaria || esRecepcion)
+                {
+                    <div class="dx-group">Ventas</div>
+                    <a class="dx-link" asp-controller="Ventas" asp-action="Index"
+                       title="Registrar pedidos, pagos y comprobantes internos">
+                        <i class="bi bi-cart"></i><span>Ventas internas</span>
+                    </a>
                 }
 
                 @if (esAdmin)

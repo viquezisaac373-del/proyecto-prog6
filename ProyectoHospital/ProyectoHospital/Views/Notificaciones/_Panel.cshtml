@@ -1,0 +1,65 @@
+@model MisNotificacionesViewModel
+
+<div class="card-header d-flex justify-content-between align-items-center gap-2">
+    <strong>Notificaciones</strong>
+    @if (Model.Nuevas > 0)
+    {
+        <form asp-controller="Notificaciones" asp-action="MarcarTodas" method="post" class="m-0" data-notificacion-accion>
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary btn-sm">Marcar todas como vistas</button>
+        </form>
+    }
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-danger m-3 small" role="alert">@Model.Error</div>
+}
+else if (Model.Notificaciones.Count == 0)
+{
+    <div class="text-center text-muted small p-4">Todavía no tiene notificaciones.</div>
+}
+else
+{
+    <div class="list-group list-group-flush panel-notificaciones-lista">
+        @foreach (var n in Model.Notificaciones)
+        {
+            <div class="list-group-item @(n.EsNueva ? "notificacion-nueva" : "")">
+                <div class="d-flex justify-content-between gap-2">
+                    <span class="small text-muted">
+                        @n.FechaHora.ToString("dd/MM/yyyy HH:mm")
+                        @if (n.CitaId.HasValue)
+                        {
+                            <span>· Cita #@n.CitaId</span>
+                        }
+                        @if (n.Paciente is not null)
+                        {
+                            <span>· @n.Paciente</span>
+                        }
+                    </span>
+                    @if (n.EsNueva)
+                    {
+                        <span class="badge bg-primary align-self-start">Nueva</span>
+                    }
+                    else
+                    {
+                        <span class="small text-muted">Vista</span>
+                    }
+                </div>
+                <p class="small mt-1 @(n.EsNueva ? "mb-2" : "mb-0")">@n.Mensaje</p>
+                @if (n.EsNueva)
+                {
+                    <form asp-controller="Notificaciones" asp-action="MarcarVista" method="post" class="m-0" data-notificacion-accion>
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@n.NotificacionId" />
+                        <button type="submit" class="btn btn-outline-primary btn-sm">Marcar como vista</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+}
+
+<div class="card-footer text-center">
+    <a class="btn btn-outline-primary btn-sm" asp-controller="Notificaciones" asp-action="Index">Ver todas las notificaciones</a>
+</div>

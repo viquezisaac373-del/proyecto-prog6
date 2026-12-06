@@ -497,10 +497,61 @@ namespace ProyectoHospital.Repositories
         // 9. CONSULTAR EXPEDIENTE CLINICO
         // =================================================
 
+        public Task<List<ExpedienteBusquedaResultado>>
+    BuscarExpedientesAsync(
+        string tipoBusqueda,
+        string buscar,
+        int usuarioId)
+        {
+            return ConUsuarioAsync(usuarioId, async conexion =>
+            {
+                var resultados =
+                    new List<ExpedienteBusquedaResultado>();
+
+                await using var comando =
+                    new SqlCommand(
+                        "dbo.usp_BuscarExpedientesClinicos",
+                        conexion);
+
+                comando.CommandType =
+                    CommandType.StoredProcedure;
+
+                comando.Parameters.Add(
+                    "@TipoBusqueda",
+                    SqlDbType.NVarChar,
+                    20).Value = tipoBusqueda;
+
+                comando.Parameters.Add(
+                    "@Buscar",
+                    SqlDbType.NVarChar,
+                    250).Value = buscar;
+
+                await using var lector =
+                    await comando.ExecuteReaderAsync();
+
+                while (await lector.ReadAsync())
+                {
+                    resultados.Add(
+                        new ExpedienteBusquedaResultado(
+                            lector.GetInt32(0),
+                            TextoNulo(lector, 1),
+                            lector.GetString(2),
+                            lector.GetString(3),
+                            EnteroNulo(lector, 4),
+                            FechaNula(lector, 5),
+                            TextoNulo(lector, 6)
+                        ));
+                }
+
+                return resultados;
+            });
+        }
+
         public Task<ExpedienteClinicoViewModel>
             ConsultarExpedienteAsync(
-                int citaId,
-                int usuarioId)
+                int? citaId,
+                int usuarioId,
+                int? pacienteId = null)
         {
             return ConUsuarioAsync(usuarioId, async conexion =>
             {
@@ -519,7 +570,11 @@ namespace ProyectoHospital.Repositories
 
                 comando.Parameters.Add(
                     "@CitaId", SqlDbType.Int).Value =
-                    citaId;
+                    (object?)citaId ?? DBNull.Value;
+
+                comando.Parameters.Add(
+                    "@PacienteIdBusqueda", SqlDbType.Int).Value =
+                    (object?)pacienteId ?? DBNull.Value;
 
                 await using var lector =
                     await comando.ExecuteReaderAsync();

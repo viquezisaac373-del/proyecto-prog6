@@ -1,0 +1,79 @@
+﻿@model EmergenciaRegistroPaginaViewModel
+
+<form id="formRegistroEmergencia" asp-controller="Emergencias"
+      asp-action="Registrar" method="post" novalidate>
+    <input type="hidden" asp-for="Emergencia.PlanConfirmado" id="Emergencia_PlanConfirmado" />
+    @Html.AntiForgeryToken()
+
+    @if (!string.IsNullOrWhiteSpace(Model.Error))
+    {
+        <div class="alert alert-danger py-2" role="alert">@Model.Error</div>
+    }
+    <div asp-validation-summary="ModelOnly" class="text-danger small" role="alert"></div>
+    <div class="row g-2 mb-2">
+        <div class="col-md-6">
+            <label asp-for="Emergencia.PacienteId" class="form-label">Paciente <span class="text-danger">*</span></label>
+            <select asp-for="Emergencia.PacienteId" class="form-select" required aria-describedby="emErrorPaciente">
+                <option value="0">Seleccione un paciente</option>
+                @foreach (var paciente in Model.Pacientes)
+                    {
+                        <option value="@paciente.Id">@paciente.Texto</option>
+                    }
+            </select>
+            <div id="emErrorPaciente" class="small text-danger" aria-live="polite"></div>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Emergencia.EmpleadoId" class="form-label">Médico <span class="text-danger">*</span></label>
+            <select asp-for="Emergencia.EmpleadoId" class="form-select" required aria-describedby="emErrorMedico">
+                <option value="0">Seleccione un médico</option>
+                @foreach (var medico in Model.Medicos)
+                {
+                    <option value="@medico.Id">@medico.Texto</option>
+                }
+            </select>
+            <div id="emErrorMedico" class="small text-danger" aria-live="polite"></div>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Emergencia.Fecha" class="form-label">Fecha <span class="text-danger">*</span></label>
+            <input asp-for="Emergencia.Fecha" type="date" asp-format="{0:yyyy-MM-dd}"
+                   min="@DateTime.Today.ToString("yyyy-MM-dd")" max="@DateTime.Today.AddDays(365).ToString("yyyy-MM-dd")"
+                   class="form-control" required aria-describedby="emErrorFecha" />
+            <div id="emErrorFecha" class="small text-danger" aria-live="polite"></div>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Emergencia.Hora" class="form-label">Hora <span class="text-danger">*</span></label>
+            <select asp-for="Emergencia.Hora" class="form-select" disabled required aria-describedby="mensajeDisponibilidadEmergencia emErrorHora">
+                <option value="">Seleccione horario</option>
+            </select>
+            <div id="emErrorHora" class="small text-danger" aria-live="polite"></div>
+        </div>
+        <div class="col-12">
+            <div id="mensajeDisponibilidadEmergencia" class="form-text" aria-live="polite">Seleccione la hora.</div>
+        </div>
+        <div class="col-12">
+            <label asp-for="Emergencia.Motivo" class="form-label">Motivo <span class="text-danger">*</span></label>
+            <textarea asp-for="Emergencia.Motivo" class="form-control" rows="2" required minlength="5" maxlength="300"
+                      aria-describedby="emErrorMotivo emContadorMotivo" placeholder="Describa el motivo (5 a 300 caracteres)."></textarea>
+            <div class="d-flex justify-content-between gap-2 mt-1">
+                <span id="emErrorMotivo" class="small text-danger" aria-live="polite"></span>
+                <span id="emContadorMotivo" class="small text-muted ms-auto">0 / 300</span>
+            </div>
+        </div>
+    </div>
+    <div id="mensajeConflictosEmergencia" class="em-result em-result-muted small mb-2" role="status" aria-live="polite" tabindex="-1">El registro comprobará la disponibilidad del horario.</div>
+    <div id="contenedorCitasAfectadas" class="table-responsive" hidden>
+        <table class="table table-sm table-striped align-middle small mb-2">
+            <thead><tr><th>ID</th><th>Paciente</th><th>Tipo de cita</th><th>Horario anterior</th><th>Nuevo horario</th><th>Estado</th></tr></thead>
+            <tbody id="tablaCitasAfectadas"></tbody>
+        </table>
+    </div>
+    <div class="em-actions d-flex flex-wrap align-items-center justify-content-end gap-2">
+        <div id="emEstadoRegistro" class="small text-muted me-auto" role="status" aria-live="polite">Complete los datos.</div>
+        <button type="button" id="btnConsultarConflictos" class="btn btn-outline-primary" disabled>Ver conflictos</button>
+        <button type="submit" id="btnRegistrarEmergencia" class="btn btn-primary" disabled>Registrar emergencia</button>
+        @if (User.IsInRole("Administrador") || User.IsInRole("Medico") || User.IsInRole("Médico"))
+        {
+            <a id="emIrValoracion" class="btn btn-outline-primary" hidden>Ir a valoración clínica</a>
+        }
+    </div>
+</form>
