@@ -116,6 +116,462 @@ namespace ProyectoHospital.Repositories
             return resultado;
         }
 
+        // Listado exclusivo de emergencias. No modifica la consulta general de citas.
+        public async Task<List<EmergenciaFila>> ConsultarEmergenciasAsync(
+            EmergenciasIndexViewModel filtro)
+        {
+            const string sql = @"
+                SELECT c.CitaId, CONCAT(p.Nombre, N' ', p.Apellidos),
+                       CONCAT(e.Nombre, N' ', e.Apellidos), c.Fecha_Hora,
+                       c.Motivo, c.Estado, c.Triaje
+                FROM dbo.Citas c
+                JOIN dbo.Pacientes p ON p.PacienteId = c.PacienteId
+                JOIN dbo.Empleados e ON e.EmpleadoId = c.EmpleadoId
+                WHERE c.TipoCita = N'Emergencia'
+                  AND (@Desde IS NULL OR c.Fecha_Hora >= @Desde)
+                  AND (@Hasta IS NULL OR c.Fecha_Hora < DATEADD(DAY, 1, @Hasta))
+                  AND (@MedicoId IS NULL OR c.EmpleadoId = @MedicoId)
+                  AND (@Estado IS NULL OR c.Estado = @Estado)
+                  AND (@Triaje IS NULL OR c.Triaje = @Triaje
+                       OR (@Triaje = N'SinClasificar' AND c.Triaje IS NULL))
+                  AND (@Paciente IS NULL
+                       OR CONCAT(p.Nombre, N' ', p.Apellidos) LIKE @Paciente ESCAPE N'\'
+                       OR p.Numero_Identificacion LIKE @Paciente ESCAPE N'\')
+                ORDER BY c.Fecha_Hora DESC, c.CitaId DESC;";
+
+            var filas = new List<EmergenciaFila>();
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            await using var comando = new SqlCommand(sql, conexion);
+            comando.Parameters.Add("@Desde", SqlDbType.Date).Value =
+                (object?)filtro.Desde?.Date ?? DBNull.Value;
+            comando.Parameters.Add("@Hasta", SqlDbType.Date).Value =
+                (object?)filtro.Hasta?.Date ?? DBNull.Value;
+            comando.Parameters.Add("@MedicoId", SqlDbType.Int).Value =
+                (object?)filtro.MedicoId ?? DBNull.Value;
+            comando.Parameters.Add("@Estado", SqlDbType.NVarChar, 30).Value =
+                (object?)filtro.Estado ?? DBNull.Value;
+            comando.Parameters.Add("@Triaje", SqlDbType.NVarChar, 20).Value =
+                (object?)filtro.Triaje ?? DBNull.Value;
+            comando.Parameters.Add("@Paciente", SqlDbType.NVarChar, 260).Value =
+                string.IsNullOrWhiteSpace(filtro.Paciente) ? DBNull.Value
+                : $"%{EscaparLike(filtro.Paciente.Trim())}%";
+
+            await using var lector = await comando.ExecuteReaderAsync();
+            while (await lector.ReadAsync())
+            {
+                filas.Add(new EmergenciaFila
+                {
+                    CitaId = lector.GetInt32(0),
+                    Paciente = lector.GetString(1),
+                    Medico = lector.GetString(2),
+                    FechaHora = lector.GetDateTime(3),
+                    Motivo = lector.GetString(4),
+                    Estado = lector.GetString(5),
+                    Triaje = lector.IsDBNull(6) ? null : lector.GetString(6)
+                });
+            }
+            return filas;
+        }
+
+        // Indicadores de todas las emergencias o de una fecha programada.
+        public async Task<EmergenciasDashboard> ConsultarDashboardEmergenciasAsync(
+            int? medicoId = null, DateTime? fecha = null)
+        {
+            const string sql = @"
+                SELECT COUNT(*),
+                       COUNT(CASE WHEN Triaje = N'Rojo' AND Estado IN
+                           (N'Programada', N'EnEspera', N'EnAtencion') THEN 1 END),
+                       COUNT(CASE WHEN Estado = N'EnEspera' THEN 1 END),
+                       COUNT(CASE WHEN Estado = N'Atendida' THEN 1 END),
+                       AVG(CASE WHEN HoraLlegada IS NOT NULL AND HoraInicioAtencion IS NOT NULL
+                                 AND HoraInicioAtencion >= HoraLlegada
+                           THEN CONVERT(DECIMAL(19,4), DATEDIFF_BIG(SECOND, HoraLlegada,
+                                HoraInicioAtencion)) / 60.0 END),
+                       COUNT(CASE WHEN Triaje = N'Rojo' THEN 1 END),
+                       COUNT(CASE WHEN Triaje = N'Naranja' THEN 1 END),
+                       COUNT(CASE WHEN Triaje = N'Amarillo' THEN 1 END),
+                       COUNT(CASE WHEN Triaje = N'Verde' THEN 1 END),
+                       COUNT(CASE WHEN Triaje = N'Azul' THEN 1 END),
+                       COUNT(CASE WHEN Triaje IS NULL THEN 1 END)
+                FROM dbo.Citas
+                WHERE TipoCita = N'Emergencia'
+                  AND (@Fecha IS NULL OR Fecha_Hora >= @Fecha)
+                  AND (@Fin IS NULL OR Fecha_Hora < @Fin)
+                  AND (@MedicoId IS NULL OR EmpleadoId = @MedicoId);";
+            if (fecha?.Date == DateTime.MaxValue.Date)
+                throw new ArgumentOutOfRangeException(nameof(fecha));
+            var resumen = new EmergenciasDashboard { Fecha = fecha?.Date };
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            await using var comando = new SqlCommand(sql, conexion);
+            comando.Parameters.Add("@Fecha", SqlDbType.Date).Value =
+                (object?)resumen.Fecha ?? DBNull.Value;
+            comando.Parameters.Add("@Fin", SqlDbType.Date).Value =
+                (object?)resumen.Fecha?.AddDays(1) ?? DBNull.Value;
+            comando.Parameters.Add("@MedicoId", SqlDbType.Int).Value = (object?)medicoId ?? DBNull.Value;
+            await using var lector = await comando.ExecuteReaderAsync();
+            if (await lector.ReadAsync())
+            {
+                resumen.Total = lector.GetInt32(0);
+                resumen.CriticasActivas = lector.GetInt32(1);
+                resumen.EnEspera = lector.GetInt32(2);
+                resumen.Atendidas = lector.GetInt32(3);
+                resumen.PromedioEsperaMin = lector.IsDBNull(4) ? null : lector.GetDecimal(4);
+                string[] nombres = { "Rojo", "Naranja", "Amarillo", "Verde", "Azul", "Sin clasificar" };
+                for (int i = 0; i < nombres.Length; i++)
+                    resumen.Clasificaciones.Add(new EmergenciaTriajeTotal
+                    {
+                        Nombre = nombres[i],
+                        Total = lector.GetInt32(5 + i)
+                    });
+            }
+            return resumen;
+        }
+
+        // Médico activo y autorizado, para delimitar la consulta de emergencias.
+        public async Task<int?> ObtenerMedicoActivoEmergenciasAsync(int usuarioId)
+        {
+            const string sql = @"
+                SELECT e.EmpleadoId
+                FROM dbo.Usuarios u
+                JOIN dbo.Empleados e ON e.EmpleadoId = u.EmpleadoId
+                WHERE u.UsuarioId = @UsuarioId AND u.Activo = 1
+                  AND e.Activo = 1 AND e.EsMedico = 1
+                  AND EXISTS (SELECT 1 FROM dbo.UsuarioRol ur
+                      JOIN dbo.Roles r ON r.RolId = ur.RolId
+                      WHERE ur.UsuarioId = u.UsuarioId AND r.Activo = 1
+                        AND r.Nombre_del_Rol = N'Medico');";
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            await using var comando = new SqlCommand(sql, conexion);
+            comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
+            var valor = await comando.ExecuteScalarAsync();
+            return valor is null or DBNull ? null : Convert.ToInt32(valor);
+        }
+
+        // Los permisos se comprueban también en SQL, no solo en el controlador.
+        private static async Task<ValoracionEmergenciaDetalle?> LeerValoracionEmergenciaAsync(
+            SqlConnection conexion, SqlTransaction? transaccion, int citaId, int usuarioId)
+        {
+            const string sql = @"
+                SELECT c.CitaId, c.PacienteId, c.EmpleadoId,
+                       CONCAT(p.Nombre, N' ', p.Apellidos),
+                       CONCAT(e.Nombre, N' ', e.Apellidos),
+                       c.Fecha_Hora, c.Estado, c.Motivo, c.Triaje,
+                       c.DiagnosticoPreliminar, c.TratamientoEmergencia
+                FROM dbo.Citas c WITH (UPDLOCK, HOLDLOCK)
+                JOIN dbo.Pacientes p ON p.PacienteId = c.PacienteId
+                JOIN dbo.Empleados e ON e.EmpleadoId = c.EmpleadoId
+                WHERE c.CitaId = @CitaId AND c.TipoCita = N'Emergencia'
+                  AND EXISTS (SELECT 1 FROM dbo.Usuarios u
+                      JOIN dbo.UsuarioRol ur ON ur.UsuarioId = u.UsuarioId
+                      JOIN dbo.Roles r ON r.RolId = ur.RolId
+                      WHERE u.UsuarioId = @UsuarioId AND u.Activo = 1 AND r.Activo = 1
+                      AND (r.Nombre_del_Rol = N'Administrador'
+                        OR (r.Nombre_del_Rol = N'Medico' AND u.EmpleadoId = c.EmpleadoId
+                            AND e.Activo = 1 AND e.EsMedico = 1)));";
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+            comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
+            await using var lector = await comando.ExecuteReaderAsync();
+            if (!await lector.ReadAsync()) return null;
+            var detalle = new ValoracionEmergenciaDetalle
+            {
+                PacienteId = lector.GetInt32(1),
+                EmpleadoId = lector.GetInt32(2),
+                Paciente = lector.GetString(3),
+                Medico = lector.GetString(4),
+                FechaHora = lector.GetDateTime(5),
+                Estado = lector.GetString(6),
+                Motivo = lector.GetString(7),
+                Formulario = new ValoracionEmergenciaForm
+                {
+                    CitaId = lector.GetInt32(0),
+                    Triaje = lector.IsDBNull(8) ? null : lector.GetString(8),
+                    DiagnosticoPreliminar = lector.IsDBNull(9) ? null : lector.GetString(9),
+                    TratamientoEmergencia = lector.IsDBNull(10) ? null : lector.GetString(10)
+                }
+            };
+            detalle.Formulario.Version = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+                {
+                    detalle.Formulario.CitaId,
+                    detalle.PacienteId,
+                    detalle.EmpleadoId,
+                    detalle.FechaHora,
+                    detalle.Estado,
+                    detalle.Formulario.Triaje,
+                    detalle.Formulario.DiagnosticoPreliminar,
+                    detalle.Formulario.TratamientoEmergencia
+                }))));
+            return detalle;
+        }
+
+        // Documentos y hoja clínica: autorización por cita en la misma transacción.
+        public async Task<DocumentosEmergenciaPagina?> ConsultarDocumentosEmergenciaAsync(int citaId, int usuarioId)
+        {
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            using var tx = conexion.BeginTransaction(IsolationLevel.Serializable);
+            var detalle = await LeerValoracionEmergenciaAsync(conexion, tx, citaId, usuarioId);
+            if (detalle is null) return null;
+            var pagina = new DocumentosEmergenciaPagina { Emergencia = detalle };
+            const string sql = @"SELECT DocumentoId, NombreArchivo, TipoContenido,
+                CONVERT(BIGINT, DATALENGTH(Contenido)), FechaRegistro, Activo, MotivoDesactivacion
+                FROM dbo.DocumentosEmergencias WHERE CitaId = @CitaId
+                ORDER BY Activo DESC, FechaRegistro DESC, DocumentoId DESC;";
+            await using (var cmd = new SqlCommand(sql, conexion, tx))
+            {
+                cmd.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+                await using var r = await cmd.ExecuteReaderAsync();
+                while (await r.ReadAsync())
+                    pagina.Documentos.Add(new DocumentoEmergenciaFila
+                    {
+                        DocumentoId = r.GetInt32(0),
+                        NombreArchivo = r.GetString(1),
+                        TipoContenido = r.GetString(2),
+                        TamanoBytes = r.GetInt64(3),
+                        FechaRegistro = r.GetDateTime(4),
+                        Activo = r.GetBoolean(5),
+                        MotivoDesactivacion = r.IsDBNull(6) ? null : r.GetString(6)
+                    });
+            }
+            await AuditarAsync(conexion, tx, usuarioId, "CONSULTAR_DOCUMENTOS_EMERGENCIA", citaId,
+                null, new { Consulta = true }, "EmergenciasController");
+            tx.Commit();
+            return pagina;
+        }
+
+        public async Task AdjuntarDocumentoEmergenciaAsync(int citaId, int usuarioId,
+            string nombre, string tipo, byte[] contenido)
+        {
+            if (string.IsNullOrWhiteSpace(nombre) || nombre.Length > 255 ||
+                tipo is not ("application/pdf" or "image/jpeg" or "image/png") ||
+                contenido.Length == 0 || contenido.Length > 5242880)
+                throw new InvalidOperationException("El documento no cumple los requisitos.");
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            try
+            {
+                await SqlAuditContext.EstablecerUsuarioAsync(conexion, usuarioId);
+                using var tx = conexion.BeginTransaction(IsolationLevel.Serializable);
+                var detalle = await LeerValoracionEmergenciaAsync(conexion, tx, citaId, usuarioId)
+                    ?? throw new UnauthorizedAccessException();
+                if (!detalle.PuedeEditar) throw new InvalidOperationException("La emergencia está cerrada.");
+                const string sql = @"INSERT dbo.DocumentosEmergencias
+                    (CitaId, UsuarioRegistroId, NombreArchivo, TipoContenido, Contenido)
+                    VALUES (@CitaId, @UsuarioId, @Nombre, @Tipo, @Contenido);";
+                await using var cmd = new SqlCommand(sql, conexion, tx);
+                cmd.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+                cmd.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
+                cmd.Parameters.Add("@Nombre", SqlDbType.NVarChar, 255).Value = nombre;
+                cmd.Parameters.Add("@Tipo", SqlDbType.NVarChar, 100).Value = tipo;
+                cmd.Parameters.Add("@Contenido", SqlDbType.VarBinary, -1).Value = contenido;
+                await cmd.ExecuteNonQueryAsync();
+                // El trigger registra la auditoría del documento.
+                tx.Commit();
+            }
+            finally { await LimpiarContextoDocumentosAsync(conexion); }
+        }
+
+        public async Task DesactivarDocumentoEmergenciaAsync(int citaId, int documentoId, int usuarioId, string motivo)
+        {
+            if (documentoId <= 0 || string.IsNullOrWhiteSpace(motivo) || motivo.Length > 500)
+                throw new InvalidOperationException("Indique un motivo válido de hasta 500 caracteres.");
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            try
+            {
+                await SqlAuditContext.EstablecerUsuarioAsync(conexion, usuarioId);
+                using var tx = conexion.BeginTransaction(IsolationLevel.Serializable);
+                var detalle = await LeerValoracionEmergenciaAsync(conexion, tx, citaId, usuarioId)
+                    ?? throw new UnauthorizedAccessException();
+                if (!detalle.PuedeEditar) throw new InvalidOperationException("La emergencia está cerrada.");
+                const string sql = @"DECLARE @Ids TABLE (DocumentoId INT);
+                    UPDATE dbo.DocumentosEmergencias SET Activo = 0, MotivoDesactivacion = @Motivo
+                    OUTPUT INSERTED.DocumentoId INTO @Ids
+                    WHERE DocumentoId = @DocumentoId AND CitaId = @CitaId AND Activo = 1;
+                    SELECT COUNT(*) FROM @Ids;";
+                await using var cmd = new SqlCommand(sql, conexion, tx);
+                cmd.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+                cmd.Parameters.Add("@DocumentoId", SqlDbType.Int).Value = documentoId;
+                cmd.Parameters.Add("@Motivo", SqlDbType.NVarChar, 500).Value = motivo.Trim();
+                if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 1)
+                    throw new InvalidOperationException("El documento no está disponible para desactivación.");
+                tx.Commit();
+            }
+            finally { await LimpiarContextoDocumentosAsync(conexion); }
+        }
+
+        private static async Task LimpiarContextoDocumentosAsync(SqlConnection conexion)
+        {
+            try { await SqlAuditContext.LimpiarUsuarioAsync(conexion); }
+            catch { SqlConnection.ClearPool(conexion); }
+        }
+
+        public async Task<ArchivoEmergenciaDescarga?> DescargarDocumentoEmergenciaAsync(int citaId, int documentoId, int usuarioId)
+        {
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            using var tx = conexion.BeginTransaction(IsolationLevel.Serializable);
+            if (await LeerValoracionEmergenciaAsync(conexion, tx, citaId, usuarioId) is null) return null;
+            ArchivoEmergenciaDescarga? archivo = null;
+            const string sql = @"SELECT NombreArchivo, TipoContenido, Contenido
+                FROM dbo.DocumentosEmergencias WHERE CitaId = @CitaId AND DocumentoId = @DocumentoId AND Activo = 1;";
+            await using (var cmd = new SqlCommand(sql, conexion, tx))
+            {
+                cmd.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+                cmd.Parameters.Add("@DocumentoId", SqlDbType.Int).Value = documentoId;
+                await using var r = await cmd.ExecuteReaderAsync();
+                if (await r.ReadAsync()) archivo = new ArchivoEmergenciaDescarga
+                { Nombre = r.GetString(0), Tipo = r.GetString(1), Contenido = (byte[])r.GetValue(2) };
+            }
+            if (archivo is not null)
+                await AuditarAsync(conexion, tx, usuarioId, "DESCARGAR_DOCUMENTO_EMERGENCIA", citaId,
+                    null, new { DocumentoId = documentoId }, "EmergenciasController");
+            tx.Commit();
+            return archivo;
+        }
+
+        public async Task<HojaEmergenciaViewModel?> ObtenerHojaEmergenciaAsync(int citaId, int usuarioId)
+        {
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            using var tx = conexion.BeginTransaction(IsolationLevel.Serializable);
+            var detalle = await LeerValoracionEmergenciaAsync(conexion, tx, citaId, usuarioId);
+            if (detalle is null) return null;
+            var hoja = new HojaEmergenciaViewModel { Emergencia = detalle, FechaEmision = DateTime.Now };
+            const string sql = @"SELECT Diagnostico, Observaciones, HoraLlegada, HoraInicioAtencion, HoraFinAtencion
+                FROM dbo.Citas WHERE CitaId = @CitaId;";
+            await using (var cmd = new SqlCommand(sql, conexion, tx))
+            {
+                cmd.Parameters.Add("@CitaId", SqlDbType.Int).Value = citaId;
+                await using var r = await cmd.ExecuteReaderAsync();
+                if (!await r.ReadAsync()) return null;
+                hoja.Diagnostico = r.IsDBNull(0) ? null : r.GetString(0);
+                hoja.Observaciones = r.IsDBNull(1) ? null : r.GetString(1);
+                hoja.HoraLlegada = r.IsDBNull(2) ? null : r.GetDateTime(2);
+                hoja.HoraInicio = r.IsDBNull(3) ? null : r.GetDateTime(3);
+                hoja.HoraFin = r.IsDBNull(4) ? null : r.GetDateTime(4);
+            }
+            await AuditarAsync(conexion, tx, usuarioId, "CONSULTAR_HOJA_EMERGENCIA", citaId,
+                null, new { Consulta = true }, "EmergenciasController");
+            tx.Commit();
+            return hoja;
+        }
+
+        public async Task<ValoracionEmergenciaDetalle?> ObtenerValoracionEmergenciaAsync(int citaId, int usuarioId)
+        {
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            using var transaccion = conexion.BeginTransaction(IsolationLevel.Serializable);
+            var detalle = await LeerValoracionEmergenciaAsync(conexion, transaccion, citaId, usuarioId);
+            if (detalle is not null)
+                await AuditarAsync(conexion, transaccion, usuarioId, "CONSULTAR_VALORACION_EMERGENCIA", citaId,
+                    null, new { Consulta = true }, "EmergenciasController");
+            transaccion.Commit();
+            return detalle;
+        }
+
+        public async Task<int> GuardarValoracionEmergenciaAsync(ValoracionEmergenciaForm formulario, int usuarioId)
+        {
+            if (formulario.CitaId <= 0 || usuarioId <= 0 || formulario.Triaje is not
+                ("Rojo" or "Naranja" or "Amarillo" or "Verde" or "Azul"))
+                throw new InvalidOperationException("Seleccione una clasificación válida.");
+            string? diagnostico = string.IsNullOrWhiteSpace(formulario.DiagnosticoPreliminar)
+                ? null : formulario.DiagnosticoPreliminar.Trim();
+            string? tratamiento = string.IsNullOrWhiteSpace(formulario.TratamientoEmergencia)
+                ? null : formulario.TratamientoEmergencia.Trim();
+            if ((diagnostico?.Length ?? 0) > 500 || (tratamiento?.Length ?? 0) > 1000)
+                throw new InvalidOperationException("La información clínica supera la longitud permitida.");
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            using var transaccion = conexion.BeginTransaction(IsolationLevel.Serializable);
+            try
+            {
+                var actual = await LeerValoracionEmergenciaAsync(conexion, transaccion, formulario.CitaId, usuarioId)
+                    ?? throw new UnauthorizedAccessException();
+                if (!actual.PuedeEditar)
+                    throw new InvalidOperationException("La emergencia ya no permite valoración.");
+                if (!string.Equals(actual.Formulario.Version, formulario.Version, StringComparison.Ordinal))
+                    throw new InvalidOperationException("La valoración cambió. Revise los datos actuales antes de guardar.");
+                var anterior = actual.Formulario;
+                bool cambiaTriaje = anterior.Triaje != formulario.Triaje;
+                bool cambiaDiagnostico = anterior.DiagnosticoPreliminar != diagnostico;
+                bool cambiaTratamiento = anterior.TratamientoEmergencia != tratamiento;
+                if (!cambiaTriaje && !cambiaDiagnostico && !cambiaTratamiento)
+                {
+                    transaccion.Commit();
+                    return 0;
+                }
+                const string sql = @"
+                    DECLARE @Ids TABLE (CitaId INT);
+                    UPDATE dbo.Citas SET Triaje = @Triaje,
+                        DiagnosticoPreliminar = @Diagnostico, TratamientoEmergencia = @Tratamiento
+                    OUTPUT INSERTED.CitaId INTO @Ids
+                    WHERE CitaId = @CitaId AND TipoCita = N'Emergencia'
+                        AND Estado IN (N'Programada', N'EnEspera', N'EnAtencion');
+                    SELECT COUNT(*) FROM @Ids;";
+                await using (var comando = new SqlCommand(sql, conexion, transaccion))
+                {
+                    comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = formulario.CitaId;
+                    comando.Parameters.Add("@Triaje", SqlDbType.NVarChar, 10).Value = formulario.Triaje;
+                    comando.Parameters.Add("@Diagnostico", SqlDbType.NVarChar, 500).Value = (object?)diagnostico ?? DBNull.Value;
+                    comando.Parameters.Add("@Tratamiento", SqlDbType.NVarChar, 1000).Value = (object?)tratamiento ?? DBNull.Value;
+                    if (Convert.ToInt32(await comando.ExecuteScalarAsync()) != 1)
+                        throw new InvalidOperationException("No fue posible actualizar la valoración.");
+                }
+                // Registrar los cambios sin copiar texto clínico sensible a la bitácora.
+                await AuditarAsync(conexion, transaccion, usuarioId, "VALORAR_EMERGENCIA", formulario.CitaId,
+                    new { Triaje = anterior.Triaje },
+                    new
+                    {
+                        formulario.Triaje,
+                        DiagnosticoModificado = cambiaDiagnostico,
+                        TratamientoModificado = cambiaTratamiento
+                    }, "EmergenciasController");
+                int alertas = 0;
+                if (cambiaTriaje && formulario.Triaje == "Rojo")
+                {
+                    // No enviar información clínica a clientes. Una alerta por destinatario.
+                    const string sqlAlerta = @"
+                        DECLARE @Ids TABLE (NotificacionId BIGINT);
+                        INSERT INTO dbo.BitacoraNotificaciones
+                            (PacienteId, CitaId, Mensaje, EstadoEnvio, UsuarioDestinoId)
+                        OUTPUT INSERTED.NotificacionId INTO @Ids
+                        SELECT @PacienteId, @CitaId, @Mensaje, N'Pendiente', u.UsuarioId
+                        FROM dbo.Usuarios u
+                        WHERE u.Activo = 1 AND EXISTS (
+                            SELECT 1 FROM dbo.UsuarioRol ur
+                            JOIN dbo.Roles r ON r.RolId = ur.RolId
+                            WHERE ur.UsuarioId = u.UsuarioId AND r.Activo = 1
+                            AND (r.Nombre_del_Rol = N'Administrador'
+                              OR (r.Nombre_del_Rol = N'Medico' AND u.EmpleadoId = @EmpleadoId
+                                AND EXISTS (SELECT 1 FROM dbo.Empleados e
+                                    WHERE e.EmpleadoId = u.EmpleadoId AND e.Activo = 1 AND e.EsMedico = 1))));
+                        SELECT COUNT(*) FROM @Ids;";
+                    await using var comando = new SqlCommand(sqlAlerta, conexion, transaccion);
+                    comando.Parameters.Add("@PacienteId", SqlDbType.Int).Value = actual.PacienteId;
+                    comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = formulario.CitaId;
+                    comando.Parameters.Add("@EmpleadoId", SqlDbType.Int).Value = actual.EmpleadoId;
+                    comando.Parameters.Add("@Mensaje", SqlDbType.NVarChar, 2000).Value =
+                        $"ALERTA: emergencia #{formulario.CitaId} clasificada con triaje rojo. Requiere valoración prioritaria inmediata.";
+                    alertas = Convert.ToInt32(await comando.ExecuteScalarAsync());
+                }
+                transaccion.Commit();
+                return alertas;
+            }
+            catch
+            {
+                if (transaccion.Connection is not null)
+                {
+                    try { transaccion.Rollback(); } catch (InvalidOperationException) { }
+                }
+                throw;
+            }
+        }
+
         public async Task<List<OpcionCita>> ListarPacientesActivosAsync()
         {
             const string sql = @"
@@ -835,13 +1291,1091 @@ namespace ProyectoHospital.Repositories
             return resultado;
         }
 
-        public async Task RegistrarErrorAsync(int? usuarioId, string accion, Exception ex)
+        // =============================================
+        // CONSULTAR HORARIOS PARA EMERGENCIAS
+        // =============================================
+
+        public async Task<DisponibilidadEmergenciaViewModel>
+            ObtenerHorasEmergenciaAsync(
+                int empleadoId,
+                DateTime dia,
+                int pacienteId)
+        {
+            var resultado =
+                new DisponibilidadEmergenciaViewModel();
+
+            // 1. Validar los parámetros recibidos.
+
+            dia = dia.Date;
+
+            if (empleadoId <= 0 || pacienteId <= 0)
+            {
+                resultado.Mensaje =
+                    "Seleccione un paciente y un médico válidos.";
+
+                return resultado;
+            }
+
+            if (dia < DateTime.Today ||
+                dia > DateTime.Today.AddDays(365))
+            {
+                resultado.Mensaje =
+                    "Seleccione una fecha válida.";
+
+                return resultado;
+            }
+
+            await using var conexion =
+                new SqlConnection(_connectionString);
+
+
+            await conexion.OpenAsync();
+
+            // 2. Comprobar que el paciente esté activo.
+
+            const string sqlPaciente = @"
+                SELECT COUNT(*)
+                FROM dbo.Pacientes
+                WHERE PacienteId = @PacienteId
+                  AND Activo = 1;";
+
+            await using (var comando =
+                new SqlCommand(sqlPaciente, conexion))
+            {
+                comando.Parameters.Add(
+                    "@PacienteId",
+                    SqlDbType.Int).Value = pacienteId;
+
+                if (Convert.ToInt32(
+                    await comando.ExecuteScalarAsync()) == 0)
+                {
+                    resultado.Mensaje =
+                        "El paciente no existe o está inactivo.";
+
+                    return resultado;
+                }
+            }
+
+            // 3. Validar el médico seleccionado.
+
+            (string Nombre, int Duracion) medico;
+
+            try
+            {
+                medico = await ObtenerMedicoAsync(
+                    conexion,
+                    null,
+                    empleadoId);
+            }
+            catch (InvalidOperationException)
+            {
+                resultado.Mensaje =
+                    "El médico no está disponible para citas.";
+
+                return resultado;
+            }
+
+            // 4. Reutilizar los horarios médicos existentes.
+
+            var franjas = await ObtenerFranjasAsync(
+                conexion,
+                null,
+                empleadoId,
+                DiaSemana(dia),
+                dia,
+                medico.Duracion);
+
+            if (franjas.Count == 0)
+            {
+                resultado.Mensaje =
+                    "El médico no tiene horario registrado ese día.";
+
+                return resultado;
+            }
+
+            // 5. Consultar las citas activas del médico
+            //    y del paciente seleccionado.
+
+            const string sqlCitas = @"
+                SELECT
+                    c.PacienteId,
+                    c.EmpleadoId,
+                    c.Fecha_Hora,
+                    ISNULL(NULLIF(e.DuracionCitaMin, 0), 1440),
+                    c.TipoCita,
+                    c.Estado,
+                    c.HoraLlegada
+                FROM dbo.Citas c
+                INNER JOIN dbo.Empleados e
+                    ON e.EmpleadoId = c.EmpleadoId
+                WHERE
+                    (
+                        c.EmpleadoId = @EmpleadoId
+                        OR c.PacienteId = @PacienteId
+                    )
+                    AND c.Estado IN
+                    (
+                        N'Programada',
+                        N'EnEspera',
+                        N'EnAtencion'
+                    )
+                    AND c.Fecha_Hora >= DATEADD(DAY, -1, @Dia)
+                    AND c.Fecha_Hora < DATEADD(DAY, 2, @Dia);";
+
+            var citas = new List<(
+                int PacienteId,
+                int EmpleadoId,
+                DateTime Inicio,
+                DateTime Fin,
+                string TipoCita,
+                string Estado,
+                bool TieneLlegada)>();
+
+            await using (var comando =
+                new SqlCommand(sqlCitas, conexion))
+            {
+                comando.Parameters.Add(
+                    "@EmpleadoId",
+                    SqlDbType.Int).Value = empleadoId;
+
+                comando.Parameters.Add(
+                    "@PacienteId",
+                    SqlDbType.Int).Value = pacienteId;
+
+                comando.Parameters.Add(
+                    "@Dia",
+                    SqlDbType.DateTime2).Value = dia;
+
+                await using var lector =
+                    await comando.ExecuteReaderAsync();
+
+                while (await lector.ReadAsync())
+                {
+                    DateTime inicio =
+                        lector.GetDateTime(2);
+
+                    int duracion =
+                        Convert.ToInt32(lector.GetValue(3));
+
+                    citas.Add((
+                        lector.GetInt32(0),
+                        lector.GetInt32(1),
+                        inicio,
+                        inicio.AddMinutes(duracion),
+                        lector.GetString(4),
+                        lector.GetString(5),
+                        !lector.IsDBNull(6)
+                    ));
+                }
+            }
+
+            // 6. Clasificar cada horario.
+
+            DateTime ahora = DateTime.Now;
+
+            foreach (DateTime inicio in franjas)
+            {
+                // No mostrar horarios pasados.
+
+                if (inicio <= ahora)
+                    continue;
+
+                DateTime fin =
+                    inicio.AddMinutes(medico.Duracion);
+
+                var opcion = new HoraEmergenciaOpcion
+                {
+                    Hora = inicio.ToString("HH:mm"),
+                    Estado = "Libre",
+                    Mensaje = "Horario disponible."
+                };
+
+                // Comprobar conflictos del paciente.
+
+                bool conflictoPaciente = citas.Any(c =>
+                    c.PacienteId == pacienteId &&
+                    c.Inicio < fin &&
+                    c.Fin > inicio);
+
+                if (conflictoPaciente)
+                {
+                    opcion.Estado = "Bloqueada";
+
+                    opcion.Mensaje =
+                        "El paciente ya tiene una cita activa en ese horario.";
+
+                    resultado.Horas.Add(opcion);
+
+                    continue;
+                }
+
+                // Consultar citas que ocupan al médico.
+
+                var conflictosMedico = citas
+                    .Where(c =>
+                        c.EmpleadoId == empleadoId &&
+                        c.Inicio < fin &&
+                        c.Fin > inicio)
+                    .ToList();
+
+                // Si existen citas ocupando el horario,
+                // comprobar si pueden ser desplazadas.
+
+                if (conflictosMedico.Count > 0)
+                {
+                    bool existeBloqueo = conflictosMedico.Any(c =>
+                        c.Estado != "Programada" ||
+                        c.TieneLlegada ||
+                        c.Inicio <= ahora ||
+                        (c.TipoCita != "Consulta" &&
+                         c.TipoCita != "Revision"));
+
+                    if (existeBloqueo)
+                    {
+                        opcion.Estado = "Bloqueada";
+
+                        opcion.Mensaje =
+                            "El horario contiene una cita que no puede desplazarse.";
+                    }
+                    else
+                    {
+                        opcion.Estado =
+                            "RequiereReagendamiento";
+
+                        opcion.Mensaje =
+                            $"Requiere reagendar {conflictosMedico.Count} cita(s).";
+                    }
+                }
+
+                resultado.Horas.Add(opcion);
+            }
+
+            // 7. Informar si existen horarios seleccionables.
+
+            if (resultado.Horas.Count == 0)
+            {
+                resultado.Mensaje =
+                    "No quedan horarios futuros para ese médico en la fecha seleccionada.";
+            }
+            else if (!resultado.Horas.Any(h =>
+                h.PuedeSeleccionar))
+            {
+                resultado.Mensaje =
+                    "Todos los horarios se encuentran bloqueados.";
+            }
+
+            return resultado;
+        }
+
+        // =============================================
+        // CONSULTAR CONFLICTOS DE UNA EMERGENCIA
+        // =============================================
+
+        public async Task<EmergenciaConflictosResultado>
+    ConsultarConflictosEmergenciaAsync(
+        int pacienteId,
+        int empleadoId,
+        DateTime inicio)
+        {
+            await using var conexion =
+                new SqlConnection(_connectionString);
+
+            await conexion.OpenAsync();
+
+            var resultado =
+                await ConsultarConflictosEmergenciaInternoAsync(
+                    conexion,
+                    null,
+                    pacienteId,
+                    empleadoId,
+                    inicio);
+
+            if (resultado.PuedeRegistrar)
+            {
+                resultado.TokenPlan =
+                    GenerarTokenPlanEmergencia(
+                        pacienteId,
+                        empleadoId,
+                        inicio,
+                        resultado);
+            }
+
+            return resultado;
+        }
+
+        // =============================================
+        // CONSULTA INTERNA COMPATIBLE CON TRANSACCIONES
+        // =============================================
+        private static string GenerarTokenPlanEmergencia(
+    int pacienteId,
+    int empleadoId,
+    DateTime inicio,
+    EmergenciaConflictosResultado resultado)
+        {
+            var plan = new
+            {
+                PacienteId = pacienteId,
+                EmpleadoId = empleadoId,
+                FechaHora = inicio.Ticks,
+
+                CitasAfectadas = resultado.CitasAfectadas
+                    .OrderBy(c => c.CitaId)
+                    .Select(c => new
+                    {
+                        c.CitaId,
+                        c.PacienteId,
+                        c.TipoCita,
+                        c.Estado,
+                        c.PuedeReagendar,
+
+                        FechaAnterior =
+                            c.FechaHoraAnterior.Ticks,
+
+                        FechaNueva =
+                            c.FechaHoraNueva?.Ticks
+                    })
+                    .ToList()
+            };
+
+            string contenido =
+                JsonSerializer.Serialize(plan);
+
+            byte[] datos =
+                System.Text.Encoding.UTF8.GetBytes(
+                    contenido);
+
+            byte[] hash =
+                System.Security.Cryptography.SHA256
+                    .HashData(datos);
+
+            return Convert.ToHexString(hash);
+        }
+
+        private async Task<EmergenciaConflictosResultado>
+            ConsultarConflictosEmergenciaInternoAsync(
+                SqlConnection conexion,
+                SqlTransaction? transaccion,
+                int pacienteId,
+                int empleadoId,
+                DateTime inicio)
+        {
+            var resultado =
+                new EmergenciaConflictosResultado();
+
+            // 1. Validar los parámetros.
+
+            DateTime ahora = DateTime.Now;
+
+            if (pacienteId <= 0 || empleadoId <= 0)
+            {
+                resultado.Mensaje =
+                    "Seleccione un paciente y un médico válidos.";
+
+                return resultado;
+            }
+
+            if (inicio <= ahora ||
+                inicio.Date > ahora.Date.AddDays(365))
+            {
+                resultado.Mensaje =
+                    "Seleccione una fecha y hora válidas.";
+
+                return resultado;
+            }
+
+            // 2. Validar paciente activo.
+
+            const string sqlPaciente = @"
+                        SELECT COUNT(*)
+                        FROM dbo.Pacientes
+                        WHERE PacienteId = @PacienteId
+                          AND Activo = 1;";
+
+            await using (var comando =
+                new SqlCommand(
+                    sqlPaciente,
+                    conexion,
+                    transaccion))
+            {
+                comando.Parameters.Add(
+                    "@PacienteId",
+                    SqlDbType.Int).Value = pacienteId;
+
+                if (Convert.ToInt32(
+                    await comando.ExecuteScalarAsync()) == 0)
+                {
+                    resultado.Mensaje =
+                        "El paciente no existe o está inactivo.";
+
+                    return resultado;
+                }
+            }
+
+            // 3. Validar médico activo.
+
+            (string Nombre, int Duracion) medico;
+
+            try
+            {
+                medico = await ObtenerMedicoAsync(
+                    conexion,
+                    transaccion,
+                    empleadoId);
+            }
+            catch (InvalidOperationException ex)
+            {
+                resultado.Mensaje = ex.Message;
+
+                return resultado;
+            }
+
+            DateTime fin =
+                inicio.AddMinutes(medico.Duracion);
+
+            // 4. Validar el horario seleccionado.
+
+            var franjas = await ObtenerFranjasAsync(
+                conexion,
+                transaccion,
+                empleadoId,
+                DiaSemana(inicio),
+                inicio.Date,
+                medico.Duracion);
+
+            if (!franjas.Contains(inicio))
+            {
+                resultado.Mensaje =
+                    "La hora seleccionada está fuera del horario del médico.";
+
+                return resultado;
+            }
+
+            // 5. Comprobar conflictos del paciente.
+
+            var citasPaciente =
+                await ObtenerCitasActivasAsync(
+                    conexion,
+                    transaccion,
+                    "c.PacienteId = @Id",
+                    pacienteId,
+                    inicio.Date,
+                    null);
+
+            if (SeCruza(citasPaciente, inicio, fin))
+            {
+                resultado.Mensaje =
+                    "El paciente ya tiene una cita activa en ese horario.";
+
+                return resultado;
+            }
+
+            // 6. Consultar las citas afectadas del médico.
+
+            const string sqlConflictos = @"
+                        SELECT
+                            c.CitaId,
+                            c.PacienteId,
+                            CONCAT(p.Nombre, N' ', p.Apellidos),
+                            c.TipoCita,
+                            c.Estado,
+                            c.Fecha_Hora,
+                            c.HoraLlegada
+                        FROM dbo.Citas c
+                        INNER JOIN dbo.Pacientes p
+                            ON p.PacienteId = c.PacienteId
+                        WHERE c.EmpleadoId = @EmpleadoId
+                          AND c.Estado IN
+                          (
+                              N'Programada',
+                              N'EnEspera',
+                              N'EnAtencion'
+                          )
+                          AND c.Fecha_Hora < @Fin
+                          AND DATEADD(
+                              MINUTE,
+                              @Duracion,
+                              c.Fecha_Hora
+                          ) > @Inicio
+                        ORDER BY c.Fecha_Hora, c.CitaId;";
+
+            bool existeBloqueo = false;
+
+            await using (var comando =
+                new SqlCommand(
+                    sqlConflictos,
+                    conexion,
+                    transaccion))
+            {
+                comando.Parameters.Add(
+                    "@EmpleadoId",
+                    SqlDbType.Int).Value = empleadoId;
+
+                comando.Parameters.Add(
+                    "@Inicio",
+                    SqlDbType.DateTime2).Value = inicio;
+
+                comando.Parameters.Add(
+                    "@Fin",
+                    SqlDbType.DateTime2).Value = fin;
+
+                comando.Parameters.Add(
+                    "@Duracion",
+                    SqlDbType.Int).Value = medico.Duracion;
+
+                await using var lector =
+                    await comando.ExecuteReaderAsync();
+
+                while (await lector.ReadAsync())
+                {
+                    var afectada =
+                        new EmergenciaCitaAfectada
+                        {
+                            CitaId = lector.GetInt32(0),
+
+                            PacienteId = lector.GetInt32(1),
+
+                            Paciente = lector.GetString(2),
+
+                            Medico = medico.Nombre,
+
+                            TipoCita = lector.GetString(3),
+
+                            Estado = lector.GetString(4),
+
+                            FechaHoraAnterior =
+                                lector.GetDateTime(5),
+
+                            FechaHoraNueva = null,
+
+                            PuedeReagendar = false
+                        };
+
+                    bool tieneLlegada =
+                        !lector.IsDBNull(6);
+
+                    // 7. Determinar si puede desplazarse.
+
+                    if (afectada.TipoCita == "Emergencia")
+                    {
+                        afectada.Mensaje =
+                            "No se puede desplazar otra emergencia.";
+
+                        existeBloqueo = true;
+                    }
+                    else if (afectada.Estado != "Programada" ||
+                             tieneLlegada)
+                    {
+                        afectada.Mensaje =
+                            "La cita ya tiene un proceso de atención iniciado.";
+
+                        existeBloqueo = true;
+                    }
+                    else if (afectada.FechaHoraAnterior <= ahora)
+                    {
+                        afectada.Mensaje =
+                            "No se puede reagendar una cita pasada.";
+
+                        existeBloqueo = true;
+                    }
+                    else if (afectada.TipoCita != "Consulta" &&
+                             afectada.TipoCita != "Revision")
+                    {
+                        afectada.Mensaje =
+                            "El tipo de cita no permite reagendamiento.";
+
+                        existeBloqueo = true;
+                    }
+                    else
+                    {
+                        afectada.Mensaje =
+                            "Pendiente de encontrar un nuevo horario.";
+                    }
+
+                    resultado.CitasAfectadas.Add(afectada);
+                }
+            }
+
+            // 8. Determinar el resultado de la consulta.
+
+            if (existeBloqueo)
+            {
+                resultado.PuedeRegistrar = false;
+
+                resultado.Mensaje =
+                    "Existen citas que no pueden desplazarse.";
+            }
+            else if (resultado.CitasAfectadas.Count == 0)
+            {
+                resultado.PuedeRegistrar = true;
+
+                resultado.Mensaje =
+                    "El horario está libre y no existen citas afectadas.";
+            }
+            else
+            {
+                // 9. Buscar nuevos horarios para
+                //    las citas afectadas.
+
+                var horariosReservados =
+                    new List<(DateTime Inicio, DateTime Fin)>();
+
+                DateTime fechaLimite =
+                    ahora.Date.AddDays(365);
+
+                foreach (var afectada in resultado.CitasAfectadas
+                    .OrderBy(c => c.FechaHoraAnterior)
+                    .ThenBy(c => c.CitaId))
+                {
+                    DateTime? horarioEncontrado = null;
+
+                    DateTime finOriginal =
+                        afectada.FechaHoraAnterior
+                            .AddMinutes(medico.Duracion);
+
+                    DateTime buscarDesde =
+                        finOriginal > fin ? finOriginal : fin;
+
+                    // Buscar desde el final de la emergencia
+                    // y sin adelantar la cita afectada.
+
+                    for (DateTime dia = buscarDesde.Date;
+                         dia <= fechaLimite;
+                         dia = dia.AddDays(1))
+                    {
+                        var franjasDisponibles =
+                            await ObtenerFranjasAsync(
+                                conexion,
+                                transaccion,
+                                empleadoId,
+                                DiaSemana(dia),
+                                dia,
+                                medico.Duracion);
+
+                        var candidatas = franjasDisponibles
+                            .Where(f =>
+                                f >= buscarDesde &&
+                                f > ahora)
+                            .OrderBy(f => f)
+                            .ToList();
+
+                        if (candidatas.Count == 0)
+                            continue;
+
+                        // Consultar ocupación del médico.
+
+                        var ocupadasMedico =
+                            await ObtenerCitasActivasAsync(
+                                conexion,
+                                transaccion,
+                                "c.EmpleadoId = @Id",
+                                empleadoId,
+                                dia,
+                                null);
+
+                        // Consultar ocupación del paciente
+                        // afectado.
+
+                        var ocupadasPaciente =
+                            await ObtenerCitasActivasAsync(
+                                conexion,
+                                transaccion,
+                                "c.PacienteId = @Id",
+                                afectada.PacienteId,
+                                dia,
+                                null);
+
+                        foreach (DateTime candidato in candidatas)
+                        {
+                            DateTime finCandidato =
+                                candidato.AddMinutes(
+                                    medico.Duracion);
+
+                            // Evitar conflicto con la emergencia.
+
+                            if (candidato < fin &&
+                                finCandidato > inicio)
+                                continue;
+
+                            // Evitar conflictos con el médico.
+
+                            if (SeCruza(
+                                ocupadasMedico,
+                                candidato,
+                                finCandidato))
+                                continue;
+
+                            // Evitar conflictos con el paciente.
+
+                            if (SeCruza(
+                                ocupadasPaciente,
+                                candidato,
+                                finCandidato))
+                                continue;
+
+                            // Evitar duplicar horarios sugeridos.
+
+                            if (SeCruza(
+                                horariosReservados,
+                                candidato,
+                                finCandidato))
+                                continue;
+
+                            horarioEncontrado = candidato;
+
+                            horariosReservados.Add((
+                                candidato,
+                                finCandidato));
+
+                            break;
+                        }
+
+                        if (horarioEncontrado.HasValue)
+                            break;
+                    }
+
+                    // 10. Guardar el resultado de la sugerencia.
+
+                    afectada.FechaHoraNueva =
+                        horarioEncontrado;
+
+                    afectada.PuedeReagendar =
+                        horarioEncontrado.HasValue;
+
+                    afectada.Mensaje =
+                        horarioEncontrado.HasValue
+                            ? "Reagendamiento posible."
+                            : "No se encontró un horario disponible dentro del plazo permitido.";
+                }
+
+                // 11. Comprobar que todas las citas
+                //     puedan reagendarse.
+
+                resultado.PuedeRegistrar =
+                    resultado.CitasAfectadas.All(
+                        c => c.PuedeReagendar);
+
+                resultado.Mensaje =
+                    resultado.PuedeRegistrar
+                        ? $"Es posible reagendar las " +
+                          $"{resultado.CitasAfectadas.Count} cita(s) afectada(s)."
+                        : "No es posible registrar la emergencia porque existen citas que no pueden reagendarse.";
+            }
+
+            return resultado;
+        }
+
+        // =============================================
+        // REAGENDAR CITA POR EMERGENCIA
+        // =============================================
+        private static async Task ReagendarCitaPorEmergenciaAsync(
+            SqlConnection conexion, SqlTransaction transaccion,
+            EmergenciaCitaAfectada afectada, int empleadoId, int duracion)
+        {
+            if (!afectada.PuedeReagendar || !afectada.FechaHoraNueva.HasValue)
+                throw new InvalidOperationException("La cita afectada no tiene un horario válido.");
+
+            DateTime nueva = afectada.FechaHoraNueva.Value;
+            if (nueva <= DateTime.Now || nueva <= afectada.FechaHoraAnterior)
+                throw new InvalidOperationException("El nuevo horario debe ser posterior al horario original.");
+
+            await ValidarEspacioAsync(conexion, transaccion, afectada.PacienteId,
+                empleadoId, duracion, nueva, afectada.CitaId);
+
+            const string sql = @"
+                DECLARE @Movidas TABLE (CitaId INT NOT NULL);
+                UPDATE dbo.Citas
+                SET Fecha_Hora = @FechaNueva
+                OUTPUT INSERTED.CitaId INTO @Movidas (CitaId)
+                WHERE CitaId = @CitaId
+                  AND PacienteId = @PacienteId
+                  AND EmpleadoId = @EmpleadoId
+                  AND Fecha_Hora = @FechaAnterior
+                  AND Fecha_Hora > SYSDATETIME()
+                  AND @FechaNueva > SYSDATETIME()
+                  AND Estado = N'Programada'
+                  AND TipoCita = @TipoCita
+                  AND TipoCita IN (N'Consulta', N'Revision')
+                  AND HoraLlegada IS NULL
+                  AND HoraInicioAtencion IS NULL
+                  AND HoraFinAtencion IS NULL;
+                SELECT COUNT(*) FROM @Movidas;";
+
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = afectada.CitaId;
+            comando.Parameters.Add("@PacienteId", SqlDbType.Int).Value = afectada.PacienteId;
+            comando.Parameters.Add("@EmpleadoId", SqlDbType.Int).Value = empleadoId;
+            comando.Parameters.Add("@FechaAnterior", SqlDbType.DateTime2).Value = afectada.FechaHoraAnterior;
+            comando.Parameters.Add("@FechaNueva", SqlDbType.DateTime2).Value = nueva;
+            comando.Parameters.Add("@TipoCita", SqlDbType.NVarChar, 20).Value = afectada.TipoCita;
+
+            int registros = Convert.ToInt32(await comando.ExecuteScalarAsync());
+            if (registros != 1)
+                throw new InvalidOperationException(
+                    $"No fue posible reagendar la cita #{afectada.CitaId}. " +
+                    "La información de la cita pudo haber cambiado.");
+        }
+
+        // =============================================
+        // INSERTAR CITA PRIORITARIA DE EMERGENCIA
+        // =============================================
+        private static async Task<int> InsertarEmergenciaAsync(
+            SqlConnection conexion, SqlTransaction transaccion,
+            int pacienteId, int empleadoId, int usuarioId,
+            DateTime inicio, int duracion, string motivo)
+        {
+            if (pacienteId <= 0 || empleadoId <= 0 || usuarioId <= 0 || duracion <= 0)
+                throw new InvalidOperationException("Los datos de la emergencia no son válidos.");
+
+            motivo = motivo?.Trim() ?? string.Empty;
+            if (motivo.Length < 5 || motivo.Length > 300)
+                throw new InvalidOperationException("El motivo debe tener entre 5 y 300 caracteres.");
+
+            if (inicio <= DateTime.Now || inicio.Date > DateTime.Today.AddDays(365))
+                throw new InvalidOperationException("La fecha y hora de la emergencia no son válidas.");
+
+            await ValidarEspacioAsync(conexion, transaccion, pacienteId,
+                empleadoId, duracion, inicio, null);
+
+            const string sql = @"
+                DECLARE @Ids TABLE (CitaId INT NOT NULL);
+                INSERT INTO dbo.Citas
+                (PacienteId, EmpleadoId, UsuarioRegistroId, Fecha_Hora, TipoCita, Estado, Motivo)
+                OUTPUT INSERTED.CitaId INTO @Ids (CitaId)
+                SELECT @PacienteId, @EmpleadoId, @UsuarioId, @FechaHora,
+                       N'Emergencia', N'Programada', @Motivo
+                WHERE @FechaHora > SYSDATETIME();
+                SELECT CitaId FROM @Ids;";
+
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@PacienteId", SqlDbType.Int).Value = pacienteId;
+            comando.Parameters.Add("@EmpleadoId", SqlDbType.Int).Value = empleadoId;
+            comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
+            comando.Parameters.Add("@FechaHora", SqlDbType.DateTime2).Value = inicio;
+            comando.Parameters.Add("@Motivo", SqlDbType.NVarChar, 300).Value = motivo;
+
+            var valor = await comando.ExecuteScalarAsync();
+            if (valor is null || valor is DBNull)
+                throw new InvalidOperationException("No fue posible registrar la emergencia.");
+
+            int citaId = Convert.ToInt32(valor);
+            if (citaId <= 0)
+                throw new InvalidOperationException("No se obtuvo el identificador de la emergencia.");
+
+            return citaId;
+        }
+
+        // =============================================
+        // REGISTRAR HISTORIAL DE REAGENDAMIENTO POR EMERGENCIA
+        // =============================================
+        private static async Task RegistrarHistorialEmergenciaAsync(
+            SqlConnection conexion, SqlTransaction transaccion,
+            EmergenciaCitaAfectada afectada, int citaEmergenciaId, int usuarioId)
+        {
+            if (afectada.CitaId <= 0 || citaEmergenciaId <= 0 || usuarioId <= 0 ||
+                afectada.CitaId == citaEmergenciaId || !afectada.PuedeReagendar ||
+                !afectada.FechaHoraNueva.HasValue)
+                throw new InvalidOperationException("Los datos del reagendamiento no son válidos.");
+
+            if (afectada.FechaHoraNueva.Value <= afectada.FechaHoraAnterior)
+                throw new InvalidOperationException("El nuevo horario debe ser posterior al original.");
+
+            string motivo = $"Reagendamiento por cita prioritaria de emergencia #{citaEmergenciaId}.";
+            const string sql = @"
+                INSERT INTO dbo.ReagendamientosCitas
+                (CitaId, CitaPrioritariaId, FechaHoraAnterior, FechaHoraNueva, Motivo, UsuarioId)
+                VALUES
+                (@CitaId, @CitaPrioritariaId, @FechaHoraAnterior, @FechaHoraNueva, @Motivo, @UsuarioId);";
+
+            await using var comando = new SqlCommand(sql, conexion, transaccion);
+            comando.Parameters.Add("@CitaId", SqlDbType.Int).Value = afectada.CitaId;
+            comando.Parameters.Add("@CitaPrioritariaId", SqlDbType.Int).Value = citaEmergenciaId;
+            comando.Parameters.Add("@FechaHoraAnterior", SqlDbType.DateTime2).Value = afectada.FechaHoraAnterior;
+            comando.Parameters.Add("@FechaHoraNueva", SqlDbType.DateTime2).Value = afectada.FechaHoraNueva.Value;
+            comando.Parameters.Add("@Motivo", SqlDbType.NVarChar, 250).Value = motivo;
+            comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
+            await comando.ExecuteNonQueryAsync();
+        }
+
+        // =============================================
+        // REGISTRO DEFINITIVO DE EMERGENCIAS
+        // =============================================
+        public async Task<EmergenciaRegistroResultado> RegistrarEmergenciaAsync(
+            EmergenciaRegistroViewModel emergencia, int usuarioId)
+        {
+            // 1. Validar los datos recibidos.
+            if (emergencia.PacienteId <= 0 || emergencia.EmpleadoId <= 0 ||
+                usuarioId <= 0 || !emergencia.FechaHora.HasValue)
+                throw new InvalidOperationException("Los datos de la emergencia no son válidos.");
+
+            DateTime inicio = emergencia.FechaHora.Value;
+            string motivo = emergencia.Motivo?.Trim() ?? string.Empty;
+            if (motivo.Length < 5 || motivo.Length > 300)
+                throw new InvalidOperationException("El motivo debe tener entre 5 y 300 caracteres.");
+
+            if (inicio <= DateTime.Now || inicio.Date > DateTime.Today.AddDays(365))
+                throw new InvalidOperationException("Seleccione una fecha y hora válidas.");
+
+            if (string.IsNullOrWhiteSpace(emergencia.PlanConfirmado))
+                throw new InvalidOperationException("Debe consultar los conflictos antes de registrar.");
+
+            // 2. Consultar los conflictos antes de iniciar la transacción.
+            var consultaPrevia = await ConsultarConflictosEmergenciaAsync(
+                emergencia.PacienteId, emergencia.EmpleadoId, inicio);
+
+            if (!consultaPrevia.PuedeRegistrar)
+                throw new InvalidOperationException(consultaPrevia.Mensaje ??
+                    "No es posible registrar la emergencia.");
+
+            if (!string.Equals(consultaPrevia.TokenPlan, emergencia.PlanConfirmado,
+                    StringComparison.Ordinal))
+                throw new InvalidOperationException("La propuesta cambió. Consulte nuevamente los conflictos.");
+
+            // 3. Abrir conexión e iniciar transacción.
+            await using var conexion = new SqlConnection(_connectionString);
+            await conexion.OpenAsync();
+            using var transaccion = conexion.BeginTransaction(IsolationLevel.Serializable);
+
+            try
+            {
+                // 4. Aplicar bloqueos y revalidar la propuesta confirmada.
+                var plan = await RevalidarConflictosEmergenciaAsync(conexion, transaccion,
+                    emergencia.PacienteId, emergencia.EmpleadoId, inicio,
+                    consultaPrevia, emergencia.PlanConfirmado);
+
+                // 5. Obtener los datos del médico.
+                var medico = await ObtenerMedicoAsync(conexion, transaccion, emergencia.EmpleadoId);
+
+                // 6. Obtener los datos del paciente.
+                const string sqlPaciente = @"
+                    SELECT CONCAT(Nombre, N' ', Apellidos)
+                    FROM dbo.Pacientes
+                    WHERE PacienteId = @PacienteId AND Activo = 1;";
+                string paciente;
+                await using (var comando = new SqlCommand(sqlPaciente, conexion, transaccion))
+                {
+                    comando.Parameters.Add("@PacienteId", SqlDbType.Int).Value = emergencia.PacienteId;
+                    paciente = await comando.ExecuteScalarAsync() as string
+                        ?? throw new InvalidOperationException("El paciente no existe o está inactivo.");
+                }
+
+                // 7. Conservar los datos originales de las citas afectadas.
+                var originales = new Dictionary<int, CitaResumen>();
+                var afectadas = plan.CitasAfectadas.OrderBy(c => c.FechaHoraAnterior)
+                    .ThenBy(c => c.CitaId).ToList();
+
+                foreach (var afectada in afectadas)
+                {
+                    var original = await ObtenerResumenAsync(conexion, transaccion, afectada.CitaId)
+                        ?? throw new InvalidOperationException("Una de las citas afectadas ya no existe.");
+                    originales.Add(afectada.CitaId, original);
+
+                    // 8. Reagendar la cita afectada.
+                    await ReagendarCitaPorEmergenciaAsync(conexion, transaccion, afectada,
+                        emergencia.EmpleadoId, medico.Duracion);
+                }
+
+                // 9. Insertar la emergencia.
+                int citaEmergenciaId = await InsertarEmergenciaAsync(conexion, transaccion,
+                    emergencia.PacienteId, emergencia.EmpleadoId, usuarioId,
+                    inicio, medico.Duracion, motivo);
+
+                // 10. Registrar auditoría de la emergencia.
+                await AuditarAsync(conexion, transaccion, usuarioId, "INSERT", citaEmergenciaId,
+                    null, new
+                    {
+                        PacienteId = emergencia.PacienteId,
+                        EmpleadoId = emergencia.EmpleadoId,
+                        Fecha_Hora = inicio,
+                        TipoCita = "Emergencia",
+                        Estado = "Programada",
+                        Motivo = motivo
+                    }, "EmergenciasController");
+
+                int totalNotificaciones = 0;
+
+                // 11. Registrar historial, auditoría y notificaciones de citas afectadas.
+                foreach (var afectada in afectadas)
+                {
+                    var original = originales[afectada.CitaId];
+                    DateTime nueva = afectada.FechaHoraNueva!.Value;
+
+                    await RegistrarHistorialEmergenciaAsync(conexion, transaccion,
+                        afectada, citaEmergenciaId, usuarioId);
+
+                    await AuditarAsync(conexion, transaccion, usuarioId, "REAGENDAMIENTO",
+                        afectada.CitaId, new { Fecha_Hora = original.FechaHora },
+                        new
+                        {
+                            Fecha_Hora = nueva,
+                            CitaPrioritariaId = citaEmergenciaId,
+                            MotivoCambio = "Reagendamiento por emergencia médica."
+                        }, "EmergenciasController");
+
+                    var aviso = new DatosAviso(original.CitaId, original.PacienteId,
+                        original.Paciente, original.EmpleadoId, original.Medico,
+                        original.FechaHora, original.EmpleadoId, original.Medico,
+                        nueva, "Reagendamiento por emergencia médica");
+
+                    totalNotificaciones += await NotificarAsync(conexion, transaccion,
+                        TipoAviso.Reprogramacion, aviso, usuarioId, original.UsuarioRegistroId);
+                }
+
+                // 12. Generar notificaciones de la nueva emergencia.
+                var avisoEmergencia = new DatosAviso(citaEmergenciaId, emergencia.PacienteId,
+                    paciente, emergencia.EmpleadoId, medico.Nombre, inicio,
+                    emergencia.EmpleadoId, medico.Nombre, inicio, null);
+
+                totalNotificaciones += await NotificarAsync(conexion, transaccion,
+                    TipoAviso.Registro, avisoEmergencia, usuarioId, usuarioId);
+
+                // 13. Preparar el resultado.
+                var resultado = new EmergenciaRegistroResultado
+                {
+                    CitaId = citaEmergenciaId,
+                    TotalReagendamientos = afectadas.Count,
+                    TotalNotificaciones = totalNotificaciones,
+                    CitasReagendadas = afectadas
+                };
+
+                // 14. Confirmar todas las operaciones.
+                transaccion.Commit();
+                return resultado;
+            }
+            catch (Exception ex)
+            {
+                // 15. Revertir todas las operaciones si ocurre algún error.
+                if (transaccion.Connection is not null)
+                {
+                    try
+                    {
+                        transaccion.Rollback();
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // SQL Server pudo haber revertido previamente la transacción.
+                    }
+                    catch (SqlException)
+                    {
+                        // Conservar el error original.
+                    }
+                }
+
+                var error = TraducirError(ex);
+                if (ReferenceEquals(error, ex))
+                    throw;
+
+                throw error;
+            }
+        }
+
+        public async Task RegistrarErrorAsync(int? usuarioId, string accion, Exception ex,
+            string objeto = "CitasController")
         {
             const string sql = @"
                 INSERT INTO dbo.BitacoraErrores
                     (UsuarioId, Accion, Objeto, NumeroError, Severidad, Linea, Mensaje)
                 VALUES
-                    (@UsuarioId, @Accion, N'CitasController', @Numero, @Severidad, @Linea, @Mensaje);";
+                    (@UsuarioId, @Accion, @Objeto, @Numero, @Severidad, @Linea, @Mensaje);";
 
             var sqlEx = (ex as SqlException) ?? (ex.InnerException as SqlException);
 
@@ -851,6 +2385,7 @@ namespace ProyectoHospital.Repositories
             await using var comando = new SqlCommand(sql, conexion);
             comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = (object?)usuarioId ?? DBNull.Value;
             comando.Parameters.Add("@Accion", SqlDbType.NVarChar, 100).Value = accion;
+            comando.Parameters.Add("@Objeto", SqlDbType.NVarChar, 100).Value = objeto;
             comando.Parameters.Add("@Numero", SqlDbType.Int).Value = (object?)sqlEx?.Number ?? DBNull.Value;
             comando.Parameters.Add("@Severidad", SqlDbType.Int).Value = (object?)sqlEx?.Class ?? DBNull.Value;
             comando.Parameters.Add("@Linea", SqlDbType.Int).Value = (object?)sqlEx?.LineNumber ?? DBNull.Value;
@@ -982,13 +2517,14 @@ namespace ProyectoHospital.Repositories
 
         private static async Task AuditarAsync(
             SqlConnection conexion, SqlTransaction transaccion, int usuarioId,
-            string accion, int citaId, object? anteriores, object nuevos)
+            string accion, int citaId, object? anteriores, object nuevos,
+            string objeto = "CitasController")
         {
             const string sql = @"
                 INSERT INTO dbo.BitacoraAuditoria
                     (UsuarioId, Accion, Tabla_Modificada, RegistroId, VAnteriores, VNuevos, Objeto)
                 VALUES
-                    (@UsuarioId, @Accion, N'Citas', @RegistroId, @Anteriores, @Nuevos, N'CitasController');";
+                    (@UsuarioId, @Accion, N'Citas', @RegistroId, @Anteriores, @Nuevos, @Objeto);";
 
             await using var comando = new SqlCommand(sql, conexion, transaccion);
             comando.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
@@ -997,6 +2533,7 @@ namespace ProyectoHospital.Repositories
             comando.Parameters.Add("@Anteriores", SqlDbType.NVarChar, -1).Value =
                 anteriores is null ? DBNull.Value : JsonSerializer.Serialize(anteriores, OpcionesJson);
             comando.Parameters.Add("@Nuevos", SqlDbType.NVarChar, -1).Value = JsonSerializer.Serialize(nuevos, OpcionesJson);
+            comando.Parameters.Add("@Objeto", SqlDbType.NVarChar, 100).Value = objeto;
             await comando.ExecuteNonQueryAsync();
         }
 
@@ -1007,7 +2544,7 @@ namespace ProyectoHospital.Repositories
             int EmpleadoAnteriorId, string MedicoAnterior, DateTime FechaAnterior,
             int EmpleadoNuevoId, string MedicoNuevo, DateTime FechaNueva, string? Motivo);
 
-        private static async Task NotificarAsync(
+        private static async Task<int> NotificarAsync(
             SqlConnection conexion, SqlTransaction transaccion, TipoAviso tipo,
             DatosAviso a, int actorId, int? registranteId)
         {
@@ -1098,6 +2635,8 @@ namespace ProyectoHospital.Repositories
                 comando.Parameters.Add("@UsuarioDestinoId", SqlDbType.Int).Value = usuario;
                 await comando.ExecuteNonQueryAsync();
             }
+
+            return destinatarios.Count;
         }
 
         private static async Task<List<int>> UsuariosDeMedicoAsync(
@@ -1140,6 +2679,179 @@ namespace ProyectoHospital.Repositories
                 ids.Add(lector.GetInt32(0));
 
             return ids;
+        }
+
+        // =============================================
+        // BLOQUEOS PARA EL REGISTRO DE EMERGENCIAS
+        // =============================================
+
+        // =============================================
+        // REVALIDAR CONFLICTOS ANTES DEL REGISTRO
+        // =============================================
+
+        private async Task<EmergenciaConflictosResultado>
+            RevalidarConflictosEmergenciaAsync(
+                SqlConnection conexion,
+                SqlTransaction transaccion,
+                int pacienteId,
+                int empleadoId,
+                DateTime inicio,
+                EmergenciaConflictosResultado consultaPrevia,
+                string? planConfirmado)
+        {
+            // 1. Comprobar la consulta inicial.
+
+            if (!consultaPrevia.PuedeRegistrar ||
+                consultaPrevia.CitasAfectadas.Any(c =>
+                    !c.PuedeReagendar ||
+                    !c.FechaHoraNueva.HasValue))
+            {
+                throw new InvalidOperationException(
+                    "No es posible registrar la emergencia con los horarios actuales.");
+            }
+
+            // 2. Obtener los pacientes afectados.
+
+            var pacientesAfectados = consultaPrevia
+                .CitasAfectadas
+                .Select(c => c.PacienteId)
+                .Distinct()
+                .ToList();
+
+            // 3. Aplicar los bloqueos de concurrencia.
+
+            await BloquearEmergenciaAsync(
+                conexion,
+                transaccion,
+                pacienteId,
+                empleadoId,
+                pacientesAfectados);
+
+            // 4. Consultar nuevamente dentro de la transacción.
+
+            var consultaActual =
+                await ConsultarConflictosEmergenciaInternoAsync(
+                    conexion,
+                    transaccion,
+                    pacienteId,
+                    empleadoId,
+                    inicio);
+
+            if (!consultaActual.PuedeRegistrar ||
+                consultaActual.CitasAfectadas.Any(c =>
+                    !c.PuedeReagendar ||
+                    !c.FechaHoraNueva.HasValue))
+            {
+                throw new InvalidOperationException(
+                    consultaActual.Mensaje ??
+                    "Los horarios disponibles cambiaron.");
+            }
+
+            // 5. Comparar las citas y horarios anteriores
+            //    con los resultados actuales.
+
+            var planAnterior = consultaPrevia.CitasAfectadas
+                .OrderBy(c => c.CitaId)
+                .Select(c => (
+                    c.CitaId,
+                    c.PacienteId,
+                    c.TipoCita,
+                    c.Estado,
+                    c.FechaHoraAnterior,
+                    c.FechaHoraNueva))
+                .ToList();
+
+            var planActual = consultaActual.CitasAfectadas
+                .OrderBy(c => c.CitaId)
+                .Select(c => (
+                    c.CitaId,
+                    c.PacienteId,
+                    c.TipoCita,
+                    c.Estado,
+                    c.FechaHoraAnterior,
+                    c.FechaHoraNueva))
+                .ToList();
+
+            // 6. Impedir el registro si cambió la planificación.
+
+            if (!planAnterior.SequenceEqual(planActual))
+            {
+                throw new InvalidOperationException(
+                    "Las citas afectadas o los horarios propuestos cambiaron. " +
+                    "Consulte nuevamente los conflictos antes de registrar la emergencia.");
+            }
+
+            // 7. Generar el identificador de la propuesta actual.
+
+            string tokenActual =
+                GenerarTokenPlanEmergencia(
+                    pacienteId,
+                    empleadoId,
+                    inicio,
+                    consultaActual);
+
+            // 8. Validar la propuesta confirmada por el usuario.
+
+            if (string.IsNullOrWhiteSpace(planConfirmado) ||
+                !string.Equals(
+                    planConfirmado,
+                    tokenActual,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "La propuesta de reagendamiento ya no es válida. " +
+                    "Consulte nuevamente los conflictos antes de registrar la emergencia.");
+            }
+
+            consultaActual.TokenPlan = tokenActual;
+
+            return consultaActual;
+        }
+
+        private static async Task BloquearEmergenciaAsync(
+            SqlConnection conexion,
+            SqlTransaction transaccion,
+            int pacienteId,
+            int empleadoId,
+            IEnumerable<int> pacientesAfectados)
+        {
+            // 1. Bloquear al paciente de la emergencia
+            //    y a todos los pacientes afectados.
+
+            var pacientes = pacientesAfectados
+                .Append(pacienteId)
+                .Distinct()
+                .OrderBy(id => id)
+                .ToList();
+
+            foreach (int id in pacientes)
+            {
+                await BloquearAsync(
+                    conexion,
+                    transaccion,
+                    $"Hospinomenal.Citas.Paciente.{id}",
+                    "Exclusive");
+            }
+
+            // 2. Bloquear la agenda del médico.
+
+            await BloquearAsync(
+                conexion,
+                transaccion,
+                $"Hospinomenal.Citas.Medico.{empleadoId}",
+                "Exclusive");
+
+            // 3. Proteger la disponibilidad semanal
+            //    durante la búsqueda de nuevos horarios.
+
+            for (int dia = 1; dia <= 7; dia++)
+            {
+                await BloquearAsync(
+                    conexion,
+                    transaccion,
+                    $"Hospinomenal.Disponibilidad.{empleadoId}.{dia}",
+                    "Shared");
+            }
         }
 
         private static async Task BloquearAsync(

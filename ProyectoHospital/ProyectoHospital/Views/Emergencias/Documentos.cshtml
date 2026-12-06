@@ -1,0 +1,67 @@
+﻿@model DocumentosEmergenciaPagina
+@{
+    ViewData["Title"] = "Documentos de emergencia";
+    var id = Model.Emergencia.Formulario.CitaId;
+}
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div><h2>Documentos de emergencia #@id</h2><p class="text-muted mb-0">@Model.Emergencia.Paciente · @Model.Emergencia.Medico</p></div>
+        <a asp-action="Valoracion" asp-route-id="@id" class="btn btn-outline-secondary">Volver a valoración</a>
+    </div>
+    @if (TempData["ExitoDocumentos"] is string exito) { <div class="alert alert-success" role="status">@exito</div> }
+    @if (TempData["ErrorDocumentos"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    @if (Model.Emergencia.PuedeEditar)
+    {
+        <div class="card shadow-sm mb-4"><div class="card-body p-4">
+            <h5>Adjuntar documento</h5>
+            <form asp-action="AdjuntarDocumento" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="id" value="@id" />
+                <label for="archivo" class="form-label">Seleccione un archivo</label>
+                <input id="archivo" name="archivo" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" required />
+                <div class="form-text mb-3">PDF, JPG, JPEG o PNG. Máximo 5 MB por archivo.</div>
+                <button type="submit" class="btn btn-primary">Adjuntar documento</button>
+            </form>
+        </div></div>
+    }
+    else { <div class="alert alert-secondary">Emergencia cerrada. Consulta de documentos únicamente.</div> }
+    <div class="card shadow-sm"><div class="card-body p-4">
+        <h5>Documentos registrados</h5>
+        @if (Model.Documentos.Count == 0) { <p class="text-muted mb-0">No hay documentos registrados.</p> }
+        else
+        {
+            <div class="table-responsive"><table class="table table-striped align-middle">
+                <thead><tr><th>Archivo</th><th>Tamaño</th><th>Fecha de registro</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <tbody>
+                @foreach (var doc in Model.Documentos)
+                {
+                    <tr>
+                        <td style="overflow-wrap:anywhere">@doc.NombreArchivo <div class="small text-muted">@doc.TipoContenido</div></td>
+                        <td>@((doc.TamanoBytes / 1024m).ToString("0.##")) KB</td>
+                        <td>@doc.FechaRegistro.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><span class="badge @(doc.Activo ? "bg-success" : "bg-secondary")">@(doc.Activo ? "Activo" : "Desactivado")</span></td>
+                        <td>
+                            @if (doc.Activo)
+                            {
+                                <a asp-action="DescargarDocumento" asp-route-id="@id" asp-route-documentoId="@doc.DocumentoId" class="btn btn-sm btn-outline-primary">Descargar</a>
+                                @if (Model.Emergencia.PuedeEditar)
+                                {
+                                    <details class="mt-2"><summary>Desactivar</summary>
+                                        <form asp-action="DesactivarDocumento" method="post" class="mt-2">
+                                            <input type="hidden" name="id" value="@id" />
+                                            <input type="hidden" name="documentoId" value="@doc.DocumentoId" />
+                                            <label for="motivo-@doc.DocumentoId" class="form-label">Motivo obligatorio</label>
+                                            <textarea id="motivo-@doc.DocumentoId" name="motivo" maxlength="500" required class="form-control" rows="2"></textarea>
+                                            <button class="btn btn-sm btn-outline-danger mt-2" type="submit">Confirmar desactivación</button>
+                                        </form>
+                                    </details>
+                                }
+                            }
+                            else { <span class="small text-muted" style="white-space:pre-wrap">@doc.MotivoDesactivacion</span> }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+    </div></div>
+</div>

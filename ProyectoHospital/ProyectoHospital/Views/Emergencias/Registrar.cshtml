@@ -1,0 +1,80 @@
+﻿@model EmergenciaRegistroPaginaViewModel
+
+@{
+    ViewData["Title"] = "Registrar emergencia";
+}
+
+<div class="modal fade"
+     id="modalRegistroEmergencia"
+     data-bs-backdrop="static"
+     data-bs-keyboard="false"
+     tabindex="-1"
+     aria-labelledby="tituloModalEmergencia"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-xl
+                modal-dialog-centered
+                modal-dialog-scrollable">
+
+        <div class="modal-content shadow">
+
+            <div class="modal-header">
+
+                <h5 class="modal-title"
+                    id="tituloModalEmergencia">
+
+                    Registrar nueva emergencia
+
+                </h5>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cerrar">
+                </button>
+
+            </div>
+
+            <div class="modal-body p-4">
+
+                <partial name="_Registrar"
+                         model="Model" />
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+@section Scripts {
+
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const elementoModal =
+                document.getElementById("modalRegistroEmergencia");
+
+            const modal = new bootstrap.Modal(elementoModal, {
+                backdrop: "static",
+                keyboard: false
+            });
+
+            elementoModal.addEventListener("hidden.bs.modal", function () {
+
+                window.location.href =
+                    '@Url.Action("Index", "Emergencias")';
+
+            });
+
+            modal.show();
+
+        });
+
+    </script>
+
+}
