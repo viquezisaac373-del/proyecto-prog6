@@ -103,7 +103,7 @@ public sealed class CuentaClienteController : Controller
             return Forbid();
 
         var cuenta = await _clientes.ObtenerMiCuentaAsync(id);
-        if (cuenta is null) return NotFound("No se encontró un cliente activo asociado a esta cuenta.");
+        if (cuenta is null) return CuentaSinVinculo();
         return View(cuenta);
     }
 
@@ -112,7 +112,7 @@ public sealed class CuentaClienteController : Controller
     {
         if (!Actor(out int usuarioId)) return Forbid();
         if (await _clientes.ObtenerMiCuentaAsync(usuarioId) is null)
-            return NotFound("No existe un cliente activo asociado a esta cuenta.");
+            return CuentaSinVinculo();
         try
         {
             return View(new ClienteCatalogoPaginaViewModel
@@ -213,6 +213,12 @@ public sealed class CuentaClienteController : Controller
             await ErrorBitacoraAsync(actor, "ANULAR_COMPRA", ex);
             return StatusCode(500, new { exito = false, error = "No se pudo anular el pedido." });
         }
+    }
+
+    private IActionResult CuentaSinVinculo()
+    {
+        Response.StatusCode = 403;
+        return View("SinVinculacion");
     }
 
     private bool Actor(out int id) =>

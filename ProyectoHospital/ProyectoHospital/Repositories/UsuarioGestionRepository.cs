@@ -65,7 +65,7 @@ ORDER BY u.Usuario;";
     {
         const string sql = @"
 SELECT RolId, Nombre_del_Rol
-FROM dbo.Roles WHERE Activo = 1
+FROM dbo.Roles WHERE Activo = 1 AND Nombre_del_Rol <> N'Cliente'
 ORDER BY Nombre_del_Rol;";
 
         var lista = new List<RolUsuarioOpcion>();
@@ -317,6 +317,9 @@ WHERE RolId = @RolId AND Activo = 1;";
             rol = (string?)await comando.ExecuteScalarAsync()
                 ?? throw new InvalidOperationException("El rol seleccionado no está disponible.");
         }
+
+        if (string.Equals(rol, "Cliente", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Las cuentas de cliente se crean desde el portal o mediante la vinculación de un cliente existente.");
 
         const string sqlUsuario = @"
 SELECT COUNT(1) FROM dbo.Usuarios WITH (UPDLOCK, HOLDLOCK)

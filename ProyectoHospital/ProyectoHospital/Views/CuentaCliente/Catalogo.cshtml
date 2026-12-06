@@ -13,6 +13,10 @@
     <div class="alert alert-info">El pago es una <strong>simulación académica</strong>. No se solicita información bancaria
         ni se realizan cargos reales. Solo aparecen productos activos y vendibles con existencias.</div>
     @if (ViewData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    @if (Model.DatosDisponibles && Model.Productos.Count == 0)
+    {
+        <div class="alert alert-warning" role="status">Actualmente no hay productos disponibles para realizar pedidos. Consulte nuevamente más tarde.</div>
+    }
     <h2 class="h5">Productos disponibles</h2>
     <div class="table-responsive border rounded bg-white mb-4">
         <table class="table table-sm table-striped align-middle mb-0">
