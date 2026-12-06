@@ -111,7 +111,7 @@ namespace ProyectoHospital.Models.ViewModels
             ValidationContext validationContext)
         {
             if (PacienteId == 0 && !System.Text.RegularExpressions.Regex.IsMatch(
-                    NumeroIdentificacion ?? "", @"^(?!0{9}$)[0-9]{9}$"))
+                    NumeroIdentificacion ?? "", FormatosIdentidadContacto.CedulaNumerica))
             {
                 yield return new ValidationResult(
                     "Para nuevos pacientes ingrese una cédula costarricense de exactamente 9 dígitos.",

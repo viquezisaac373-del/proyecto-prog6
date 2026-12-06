@@ -57,7 +57,7 @@ public sealed class CrearUsuarioViewModel
     public int RolId { get; set; }
 
     [Required(ErrorMessage = "Indique la identificación del empleado.")]
-    [RegularExpression(@"^[0-9]{9,30}$", ErrorMessage = "Ingrese de 9 a 30 dígitos, sin guiones.")]
+    [RegularExpression(FormatosIdentidadContacto.IdentificacionNumerica, ErrorMessage = "Ingrese una cédula física válida o un DIMEX de 11 o 12 dígitos.")]
     [Display(Name = "Identificación")]
     public string NumeroIdentificacion { get; set; } = string.Empty;
 
@@ -74,6 +74,7 @@ public sealed class CrearUsuarioViewModel
     public string Telefono { get; set; } = string.Empty;
 
     [EmailAddress(ErrorMessage = "El correo no tiene una estructura válida.")]
+    [RegularExpression(FormatosIdentidadContacto.Correo, ErrorMessage = "Ingrese un correo con dominio y extensión válidos.")]
     [StringLength(150)]
     public string? Correo { get; set; }
 

@@ -14,6 +14,7 @@ public sealed class AltaProveedorViewModel
     [Display(Name = "Teléfono")]
     public string Telefono { get; set; } = "";
     [EmailAddress, StringLength(150)]
+    [RegularExpression(FormatosIdentidadContacto.Correo, ErrorMessage = "Ingrese un correo con dominio y extensión válidos.")]
     [Display(Name = "Correo electrónico")]
     public string? Correo { get; set; }
     [Required, StringLength(250, MinimumLength = 5)]

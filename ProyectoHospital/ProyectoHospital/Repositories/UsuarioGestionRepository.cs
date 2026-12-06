@@ -144,7 +144,7 @@ VALUES
             using (var comando = new SqlCommand(sqlEmpleado, conexion, transaccion))
             {
                 comando.Parameters.Add("@Identificacion", SqlDbType.NVarChar, 30).Value =
-                    modelo.NumeroIdentificacion.Trim();
+                    FormatosIdentidadContacto.NormalizarIdentificacion(modelo.NumeroIdentificacion.Trim());
                 comando.Parameters.Add("@Nombre", SqlDbType.NVarChar, 100).Value = modelo.Nombre.Trim();
                 comando.Parameters.Add("@Apellidos", SqlDbType.NVarChar, 150).Value = modelo.Apellidos.Trim();
                 comando.Parameters.Add("@Telefono", SqlDbType.NVarChar, 20).Value = modelo.Telefono.Trim();

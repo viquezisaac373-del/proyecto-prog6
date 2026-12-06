@@ -48,14 +48,14 @@ public sealed class CuentaClienteController : Controller
 
         string identificacion = modelo.NumeroIdentificacion?.Trim() ?? string.Empty;
         if (modelo.TipoIdentificacion == "Cedula" &&
-            (identificacion.Length != 9 || identificacion[0] == '0'))
+            !FormatosIdentidadContacto.CedulaValida(identificacion))
             ModelState.AddModelError(nameof(modelo.NumeroIdentificacion),
-                "La cédula física costarricense debe tener 9 dígitos y no iniciar con cero.");
+                "La cédula física debe tener 9 dígitos y comenzar entre 1 y 9.");
 
         if (modelo.TipoIdentificacion == "DIMEX" &&
-            (identificacion.Length is not (11 or 12) || identificacion[0] == '0'))
+            !FormatosIdentidadContacto.DimexValido(identificacion))
             ModelState.AddModelError(nameof(modelo.NumeroIdentificacion),
-                "El DIMEX debe tener 11 o 12 dígitos y no iniciar con cero.");
+                "El DIMEX debe tener 11 o 12 dígitos e iniciar con 1.");
 
         if (!modelo.AceptaTratamiento)
             ModelState.AddModelError(nameof(modelo.AceptaTratamiento),
@@ -69,6 +69,8 @@ public sealed class CuentaClienteController : Controller
             string usuario = modelo.NombreUsuario.Trim();
             string hash = _hasher.HashPassword(
                 new UsuarioRecord { NombreUsuario = usuario }, modelo.Clave);
+            modelo.NumeroIdentificacion = FormatosIdentidadContacto.NormalizarIdentificacion(identificacion);
+            modelo.Telefono = FormatosIdentidadContacto.NormalizarTelefonoCR(modelo.Telefono);
             await _clientes.RegistrarAsync(modelo, hash);
             TempData["Exito"] = "Cuenta de cliente creada. Puede iniciar sesión.";
             return RedirectToAction("Login", "Account");
