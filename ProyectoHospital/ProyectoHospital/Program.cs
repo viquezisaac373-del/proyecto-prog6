@@ -127,7 +127,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
                     // También revocar cookies con permisos que ya no correspondan.
                     sesionValida = activo && rolesActuales.Count > 0 &&
-                        rolesCookie.SetEquals(rolesActuales);
+                        rolesCookie.SetEquals(rolesActuales) &&
+                        (!rolesActuales.Any(r => string.Equals(r, "Cliente", StringComparison.OrdinalIgnoreCase)) || rolesActuales.Count == 1);
                 }
                 catch (Exception ex)
                 {

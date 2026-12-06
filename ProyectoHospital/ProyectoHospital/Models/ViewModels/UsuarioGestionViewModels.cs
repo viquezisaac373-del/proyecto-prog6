@@ -63,14 +63,16 @@ public sealed class CrearUsuarioViewModel
 
     [Required(ErrorMessage = "Indique el nombre.")]
     [StringLength(100)]
+    [RegularExpression(@"^[\p{L}\p{M}][\p{L}\p{M} .\-’\x27]*$", ErrorMessage = "Ingrese un nombre válido, sin números.")]
     public string Nombre { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Indique los apellidos.")]
     [StringLength(150)]
+    [RegularExpression(@"^[\p{L}\p{M}][\p{L}\p{M} .\-’\x27]*$", ErrorMessage = "Ingrese apellidos válidos, sin números.")]
     public string Apellidos { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Indique el teléfono.")]
-    [RegularExpression(@"^[0-9]{8,20}$", ErrorMessage = "Ingrese de 8 a 20 dígitos, sin espacios ni signo más.")]
+    [RegularExpression(FormatosIdentidadContacto.TelefonoCR, ErrorMessage = "Ingrese un teléfono costarricense válido de 8 dígitos, con prefijo +506 opcional.")]
     public string Telefono { get; set; } = string.Empty;
 
     [EmailAddress(ErrorMessage = "El correo no tiene una estructura válida.")]

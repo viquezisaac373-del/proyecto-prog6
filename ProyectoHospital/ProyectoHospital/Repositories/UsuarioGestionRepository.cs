@@ -147,7 +147,7 @@ VALUES
                     FormatosIdentidadContacto.NormalizarIdentificacion(modelo.NumeroIdentificacion.Trim());
                 comando.Parameters.Add("@Nombre", SqlDbType.NVarChar, 100).Value = modelo.Nombre.Trim();
                 comando.Parameters.Add("@Apellidos", SqlDbType.NVarChar, 150).Value = modelo.Apellidos.Trim();
-                comando.Parameters.Add("@Telefono", SqlDbType.NVarChar, 20).Value = modelo.Telefono.Trim();
+                comando.Parameters.Add("@Telefono", SqlDbType.NVarChar, 20).Value = FormatosIdentidadContacto.NormalizarTelefonoCR(modelo.Telefono.Trim());
                 comando.Parameters.Add("@Correo", SqlDbType.NVarChar, 150).Value =
                     (object?)modelo.Correo?.Trim() ?? DBNull.Value;
                 comando.Parameters.Add("@Puesto", SqlDbType.NVarChar, 80).Value = modelo.Puesto.Trim();

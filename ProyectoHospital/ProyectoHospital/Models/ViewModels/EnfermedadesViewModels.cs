@@ -76,16 +76,19 @@ public sealed class EnfermedadFormViewModel
     [Display(Name = "Especialidad")]
     public string Especialidad { get; set; } = string.Empty;
 
+    [Required(ErrorMessage = "Indique descripción.")]
     [StringLength(400, ErrorMessage = "La descripción admite hasta 400 caracteres.")]
     [RegularExpression(ValidacionesCatalogo.PatronTexto, ErrorMessage = ValidacionesCatalogo.MensajeTexto)]
     [Display(Name = "Descripción")]
     public string? Descripcion { get; set; }
 
+    [Required(ErrorMessage = "Indique síntomas.")]
     [StringLength(300, ErrorMessage = "Los síntomas admiten hasta 300 caracteres.")]
     [RegularExpression(ValidacionesCatalogo.PatronTexto, ErrorMessage = ValidacionesCatalogo.MensajeTexto)]
     [Display(Name = "Síntomas")]
     public string? Sintomas { get; set; }
 
+    [Required(ErrorMessage = "Indique tratamiento general.")]
     [StringLength(500, ErrorMessage = "El tratamiento admite hasta 500 caracteres.")]
     [RegularExpression(ValidacionesCatalogo.PatronTexto, ErrorMessage = ValidacionesCatalogo.MensajeTexto)]
     [Display(Name = "Tratamiento general")]
