@@ -309,23 +309,35 @@ namespace ProyectoHospital.Repositories
                     "@CitaId", SqlDbType.Int).Value =
                     citaId;
 
-                await using var lector =
-                    await comando.ExecuteReaderAsync();
+                string estado;
 
-                if (!await lector.ReadAsync())
+                await using (var lector =
+                    await comando.ExecuteReaderAsync())
                 {
-                    throw new InvalidOperationException(
-                        "No se recibió el resultado del registro de llegada.");
-                }
+                    if (!await lector.ReadAsync())
+                    {
+                        throw new InvalidOperationException(
+                            "No se recibió el resultado del registro de llegada.");
+                    }
 
-                string estado = lector.GetString(
-                    lector.GetOrdinal("Estado"));
+                    estado = lector.GetString(
+                        lector.GetOrdinal("Estado"));
+                }
 
                 if (estado != "EnEspera" &&
                     estado != "NoAsistio")
                 {
                     throw new InvalidOperationException(
                         "Se recibió un estado de cita inesperado.");
+                }
+
+                if (estado == "NoAsistio")
+                {
+                    await NotificarSeguroAsync(
+                        conexion,
+                        citaId,
+                        EventoCita.NoAsistioLlegadaTarde,
+                        usuarioId);
                 }
 
                 return estado;
@@ -343,7 +355,8 @@ namespace ProyectoHospital.Repositories
             return EjecutarAsync(
                 "dbo.usp_IniciarAtencion",
                 citaId,
-                usuarioId);
+                usuarioId,
+                evento: EventoCita.InicioAtencion);
         }
 
         // =================================================
@@ -401,7 +414,8 @@ namespace ProyectoHospital.Repositories
                         SqlDbType.NVarChar,
                         -1).Value =
                         ValorTexto(modelo.IndicacionesControl);
-                });
+                },
+                EventoCita.InformacionClinica);
         }
 
         // =================================================
@@ -415,7 +429,8 @@ namespace ProyectoHospital.Repositories
             return EjecutarAsync(
                 "dbo.usp_FinalizarAtencion",
                 citaId,
-                usuarioId);
+                usuarioId,
+                evento: EventoCita.FinAtencion);
         }
 
         // =================================================
@@ -681,7 +696,8 @@ namespace ProyectoHospital.Repositories
             string procedimiento,
             int citaId,
             int usuarioId,
-            Action<SqlCommand>? agregarParametros = null)
+            Action<SqlCommand>? agregarParametros = null,
+            EventoCita? evento = null)
         {
             await ConUsuarioAsync(usuarioId, async conexion =>
             {
@@ -699,8 +715,42 @@ namespace ProyectoHospital.Repositories
 
                 await comando.ExecuteNonQueryAsync();
 
+                if (evento.HasValue)
+                {
+                    await NotificarSeguroAsync(
+                        conexion,
+                        citaId,
+                        evento.Value,
+                        usuarioId);
+                }
+
                 return true;
             });
+        }
+
+        private async Task NotificarSeguroAsync(
+            SqlConnection conexion,
+            int citaId,
+            EventoCita evento,
+            int usuarioId)
+        {
+            try
+            {
+                await NotificacionesSistema.NotificarCitaAsync(
+                    conexion,
+                    null,
+                    citaId,
+                    evento,
+                    usuarioId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "La operación {Evento} de la cita {CitaId} se completó, pero no fue posible registrar sus notificaciones.",
+                    evento,
+                    citaId);
+            }
         }
 
         // =================================================

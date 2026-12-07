@@ -84,6 +84,13 @@ namespace ProyectoHospital.Services
 
             await conexion.OpenAsync(cancellationToken);
 
+            DateTime inicio;
+
+            await using (var reloj = new SqlCommand("SELECT SYSDATETIME();", conexion))
+            {
+                inicio = (DateTime)(await reloj.ExecuteScalarAsync(cancellationToken))!;
+            }
+
             await using var comando =
                 new SqlCommand(
                     "dbo.usp_ActualizarCitasVencidas",
@@ -108,6 +115,57 @@ namespace ProyectoHospital.Services
                 _logger.LogInformation(
                     "Se marcaron {Cantidad} citas como NoAsistio.",
                     cantidad);
+
+                await NotificarCitasVencidasAsync(
+                    conexion,
+                    inicio,
+                    cancellationToken);
+            }
+        }
+
+        private async Task NotificarCitasVencidasAsync(
+            SqlConnection conexion,
+            DateTime inicio,
+            CancellationToken cancellationToken)
+        {
+            const string sql = @"
+                SELECT DISTINCT TRY_CONVERT(INT, RegistroId)
+                FROM dbo.BitacoraAuditoria
+                WHERE Accion = N'MARCAR_NO_ASISTIO_AUTOMATICO'
+                  AND Objeto = N'usp_ActualizarCitasVencidas'
+                  AND FechaHora >= @Inicio
+                  AND TRY_CONVERT(INT, RegistroId) IS NOT NULL;";
+
+            var citas = new List<int>();
+
+            await using (var consulta = new SqlCommand(sql, conexion))
+            {
+                consulta.Parameters.Add("@Inicio", SqlDbType.DateTime2).Value = inicio;
+
+                await using var lector = await consulta.ExecuteReaderAsync(cancellationToken);
+
+                while (await lector.ReadAsync(cancellationToken))
+                    citas.Add(lector.GetInt32(0));
+            }
+
+            foreach (int citaId in citas)
+            {
+                try
+                {
+                    await ProyectoHospital.Repositories.NotificacionesSistema.NotificarCitaAsync(
+                        conexion,
+                        null,
+                        citaId,
+                        ProyectoHospital.Repositories.EventoCita.NoAsistioAutomatico,
+                        null);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "La cita {CitaId} se marcó como no asistida, pero no fue posible registrar sus notificaciones.",
+                        citaId);
+                }
             }
         }
     }

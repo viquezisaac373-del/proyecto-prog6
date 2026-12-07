@@ -339,6 +339,9 @@ VALUES (@Venta, @InventarioId, @Cantidad, @Precio);";
 
             await AuditarAsync(cn, tx, actorId, ventaId, "INSERT",
                 $"Venta creada pendiente; ClienteId={form.ClienteId}; EmpleadoId={form.EmpleadoId}; Líneas={elegidas.Count}.");
+            await NotificarVentaAsync(cn, tx, ventaId, actorId,
+                $"Venta registrada correctamente: venta #{ventaId}, pendiente de cobro.",
+                $"Se registró el pedido #{ventaId} a su nombre. Está pendiente de pago.");
             tx.Commit();
             return ventaId;
         }
@@ -370,6 +373,9 @@ VALUES (@Venta, @InventarioId, @Cantidad, @Precio);";
             cmd.Parameters.Add("@MetodoPago", SqlDbType.NVarChar, 30).Value = metodo;
             cmd.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = actorId;
             await cmd.ExecuteNonQueryAsync();
+            await NotificarVentaAsync(cn, tx, ventaId, actorId,
+                $"Venta realizada correctamente: venta #{ventaId} cobrada con {metodo}.",
+                $"Su compra #{ventaId} se realizó correctamente. Método de pago: {metodo}.");
             tx.Commit();
         }
         catch
@@ -420,6 +426,9 @@ WHERE VentaId=@Id AND Estado=N'Pendiente';";
                     throw new InvalidOperationException("Solo se pueden anular ventas pendientes.");
             }
             await AuditarAsync(cn, tx, actorId, ventaId, "UPDATE", "Estado=Anulada (antes Pendiente).");
+            await NotificarVentaAsync(cn, tx, ventaId, actorId,
+                $"Venta anulada correctamente: venta #{ventaId}.",
+                $"Su pedido #{ventaId} fue anulado.");
             tx.Commit();
         }
         catch
@@ -514,6 +523,18 @@ VALUES (@Usuario,@Accion,N'VentasController',@Numero,@Severidad,@Linea,@Mensaje)
         cmd.Parameters.Add("@Id", SqlDbType.Int).Value = id;
         if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 1)
             throw new InvalidOperationException(error);
+    }
+
+    private static async Task NotificarVentaAsync(
+        SqlConnection cn, SqlTransaction tx, int ventaId, int actorId,
+        string mensajeActor, string mensajeCliente)
+    {
+        var destinatarios = new Dictionary<int, string> { [actorId] = mensajeActor };
+
+        foreach (int cliente in await NotificacionesSistema.UsuariosDeClienteDeVentaAsync(cn, tx, ventaId))
+            destinatarios.TryAdd(cliente, mensajeCliente);
+
+        await NotificacionesSistema.InsertarAsync(cn, tx, null, null, destinatarios);
     }
 
     private static async Task AuditarAsync(

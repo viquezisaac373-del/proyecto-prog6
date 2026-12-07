@@ -1014,12 +1014,13 @@ namespace ProyectoHospital.Repositories
                     cita.EmpleadoId,
                     medico.Nombre,
                     inicio,
-                    null);
+                    null,
+                    citaOrigenId);
 
                 await NotificarAsync(
                     conexion,
                     transaccion,
-                    TipoAviso.Registro,
+                    citaOrigenId.HasValue ? TipoAviso.Seguimiento : TipoAviso.Registro,
                     aviso,
                     usuarioId,
                     usuarioId);
@@ -2532,12 +2533,13 @@ namespace ProyectoHospital.Repositories
             await comando.ExecuteNonQueryAsync();
         }
 
-        private enum TipoAviso { Registro, Reprogramacion, Reasignacion, Cancelacion }
+        private enum TipoAviso { Registro, Reprogramacion, Reasignacion, Cancelacion, Seguimiento }
 
         private sealed record DatosAviso(
             int CitaId, int PacienteId, string Paciente,
             int EmpleadoAnteriorId, string MedicoAnterior, DateTime FechaAnterior,
-            int EmpleadoNuevoId, string MedicoNuevo, DateTime FechaNueva, string? Motivo);
+            int EmpleadoNuevoId, string MedicoNuevo, DateTime FechaNueva, string? Motivo,
+            int? CitaOrigenId = null);
 
         private static async Task<int> NotificarAsync(
             SqlConnection conexion, SqlTransaction transaccion, TipoAviso tipo,
@@ -2576,6 +2578,17 @@ namespace ProyectoHospital.Repositories
                         $"La cita #{a.CitaId} que usted registró para {a.Paciente} quedó programada con {a.MedicoNuevo} el {ahora}.");
                     Agregar(clientes,
                         $"Se programó una cita para {a.Paciente} con {a.MedicoNuevo} el {ahora}.");
+                    break;
+
+                case TipoAviso.Seguimiento:
+                    Agregar(new[] { actorId },
+                        $"Seguimiento programado: cita #{a.CitaId} para {a.Paciente} con {a.MedicoNuevo} el {ahora} (seguimiento de la cita #{a.CitaOrigenId}).");
+                    Agregar(medicosNuevos,
+                        $"Nueva cita de seguimiento #{a.CitaId} en su agenda: {a.Paciente} el {ahora} (seguimiento de la cita #{a.CitaOrigenId}).");
+                    Agregar(registrante,
+                        $"La cita de seguimiento #{a.CitaId} que usted registró para {a.Paciente} quedó programada con {a.MedicoNuevo} el {ahora}.");
+                    Agregar(clientes,
+                        $"Se programó una cita de seguimiento para {a.Paciente} con {a.MedicoNuevo} el {ahora}.");
                     break;
 
                 case TipoAviso.Reprogramacion:
