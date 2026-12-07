@@ -132,12 +132,12 @@
                                 <tr>
 
                                     @* IDENTIFICACIÓN *@
-                                    <td>
+                                    <td style="max-width:12rem; overflow-wrap:anywhere;">
                                         @(paciente.NumeroIdentificacion ?? "Sin identificación")
                                     </td>
 
-                                    @* NOMBRE COMPLETO *@
-                                    <td>
+                                    @* NOMBRE COMPLETO: evitar que datos históricos largos desplacen las acciones. *@
+                                    <td style="min-width:10rem; max-width:22rem; overflow-wrap:anywhere; white-space:normal;">
                                         @paciente.Nombre @paciente.Apellidos
                                     </td>
 
