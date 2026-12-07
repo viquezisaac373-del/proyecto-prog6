@@ -221,6 +221,8 @@ VALUES(@Venta,@Producto,@Cantidad,@Precio);";
             }
             await AuditarAsync(cn,tx,usuarioId,ventaId,"INSERT",
                 $"Pedido del portal. ClienteId={clienteId}; Artículos={articulos.Count}.");
+            await NotificarClienteAsync(cn,tx,usuarioId,
+                $"Compra registrada correctamente: pedido #{ventaId}. Está pendiente de pago.");
             tx.Commit();
             return ventaId;
         }
@@ -262,6 +264,8 @@ WHERE uc.UsuarioId=@Usuario AND v.VentaId=@Venta AND v.Origen=N'Portal' AND v.Es
                 cmd.Parameters.Add("@UsuarioId",SqlDbType.Int).Value=usuarioId;
                 await cmd.ExecuteNonQueryAsync();
             }
+            await NotificarClienteAsync(cn,tx,usuarioId,
+                $"Compra realizada correctamente: pedido #{ventaId} pagado con {metodoPago}.");
             tx.Commit();
         }
         catch {Revertir(tx);throw;}
@@ -291,10 +295,15 @@ WHERE uc.UsuarioId=@Usuario AND v.VentaId=@Venta AND v.Origen=N'Portal' AND v.Es
                     throw new InvalidOperationException("Solo se pueden anular pedidos propios pendientes.");
             }
             await AuditarAsync(cn,tx,usuarioId,ventaId,"UPDATE","Pedido portal anulado.");
+            await NotificarClienteAsync(cn,tx,usuarioId,
+                $"Pedido #{ventaId} anulado correctamente.");
             tx.Commit();
         }
         catch {Revertir(tx);throw;}
     }
+
+    private static Task<int> NotificarClienteAsync(SqlConnection cn,SqlTransaction tx,int usuarioId,string mensaje)=>
+        NotificacionesSistema.InsertarAsync(cn,tx,null,null,new Dictionary<int,string>{[usuarioId]=mensaje});
 
     public async Task RegistrarErrorAsync(int usuarioId,string accion,Exception ex)
     {

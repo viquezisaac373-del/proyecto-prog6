@@ -155,6 +155,19 @@ VALUES (@UsuarioId, N'INSERT', N'RecomendacionesReposo', @Registro,
                 await cmd.ExecuteNonQueryAsync();
             }
 
+            string paciente = await NotificacionesSistema.NombrePacienteAsync(cn, tx, modelo.PacienteId);
+            string periodo = $"del {modelo.FechaInicio.Value:dd/MM/yyyy} al {modelo.FechaFin.Value:dd/MM/yyyy}";
+            var destinatarios = new Dictionary<int, string>
+            {
+                [usuarioId] = $"Recomendación de reposo registrada correctamente para {paciente}, {periodo}."
+            };
+
+            foreach (int cliente in await NotificacionesSistema.UsuariosDeClientesAsync(cn, tx, modelo.PacienteId))
+                destinatarios.TryAdd(cliente,
+                    $"Se asignó una nueva recomendación de reposo para {paciente}, {periodo}.");
+
+            await NotificacionesSistema.InsertarAsync(cn, tx, modelo.PacienteId, null, destinatarios);
+
             tx.Commit();
             return recomendacionId;
         }

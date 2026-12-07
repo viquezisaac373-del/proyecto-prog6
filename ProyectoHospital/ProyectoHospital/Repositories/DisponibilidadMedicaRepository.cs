@@ -143,6 +143,8 @@ SELECT BloqueId FROM @Ids;";
             await AuditarAsync(cn, tx, actorId, "INSERT", bloqueId,
                 $"EmpleadoId={form.EmpleadoId}; DiaSemana={form.DiaSemana}; " +
                 $"Inicio={form.HoraInicio.Value.ToString(@"hh\:mm")}; Fin={form.HoraFin.Value.ToString(@"hh\:mm")}");
+            await NotificarHorarioAsync(cn, tx, form.EmpleadoId, actorId, true,
+                form.DiaSemana, form.HoraInicio.Value, form.HoraFin.Value);
             tx.Commit();
             return bloqueId;
         }
@@ -220,6 +222,7 @@ WHERE BloqueId = @BloqueId AND Activo = 1;";
             await AuditarAsync(cn, tx, actorId, "UPDATE", bloqueId,
                 $"Se desactivó horario: EmpleadoId={empleadoId}; DiaSemana={dia}; " +
                 $"Inicio={inicio.ToString(@"hh\:mm")}; Fin={fin.ToString(@"hh\:mm")}");
+            await NotificarHorarioAsync(cn, tx, empleadoId, actorId, false, dia, inicio, fin);
             tx.Commit();
         }
         catch
@@ -227,6 +230,27 @@ WHERE BloqueId = @BloqueId AND Activo = 1;";
             tx.Rollback();
             throw;
         }
+    }
+
+    private static async Task NotificarHorarioAsync(
+        SqlConnection cn, SqlTransaction tx, int empleadoId, int actorId, bool nuevo,
+        int dia, TimeSpan inicio, TimeSpan fin)
+    {
+        string bloque = $"{NotificacionesSistema.NombreDia(dia)} de {inicio.ToString(@"hh\:mm")} a {fin.ToString(@"hh\:mm")}";
+        string medico = await NotificacionesSistema.NombreEmpleadoAsync(cn, tx, empleadoId);
+        var destinatarios = new Dictionary<int, string>
+        {
+            [actorId] = nuevo
+                ? $"Horario registrado correctamente para {medico}: {bloque}."
+                : $"Horario desactivado correctamente para {medico}: {bloque}."
+        };
+
+        foreach (int usuario in await NotificacionesSistema.UsuariosDeMedicoAsync(cn, tx, empleadoId))
+            destinatarios.TryAdd(usuario, nuevo
+                ? $"Se le asignó un nuevo horario: {bloque}."
+                : $"Se desactivó su horario del {bloque}.");
+
+        await NotificacionesSistema.InsertarAsync(cn, tx, null, null, destinatarios);
     }
 
     private static void AgregarParametrosBloque(
