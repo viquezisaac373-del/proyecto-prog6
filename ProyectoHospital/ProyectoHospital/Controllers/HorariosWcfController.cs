@@ -40,8 +40,9 @@ public sealed class HorariosWcfController : Controller
             ex is System.ServiceModel.CommunicationException or
                   TimeoutException or InvalidOperationException)
         {
-            _logger.LogError(ex, "Fallo en la consulta SOAP de horarios del médico {MedicoId}.", medicoId);
-            model.Error = "No fue posible consultar el servicio de horarios. Compruebe que el servicio WCF esté ejecutándose.";
+            string referencia = await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                .RegistrarAsync(HttpContext, "FALLO_WCF", ex);
+            model.Error = $"No fue posible consultar el servicio de horarios. Compruebe que el servicio WCF esté ejecutándose. Referencia: {referencia}.";
         }
 
         return View(model);
