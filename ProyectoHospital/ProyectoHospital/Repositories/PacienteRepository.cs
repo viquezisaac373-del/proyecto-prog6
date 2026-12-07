@@ -256,7 +256,7 @@ namespace ProyectoHospital.Repositories
                        Numero_Telefono, Correo, Direccion,
                        ContactoEmergencia, TelefonoEmergencia
                 FROM dbo.Pacientes
-                WHERE PacienteId = @Id;";
+                WHERE PacienteId = @Id AND Activo = 1;";
 
             await using var conexion = new SqlConnection(_connectionString);
             await conexion.OpenAsync();
@@ -302,7 +302,8 @@ namespace ProyectoHospital.Repositories
                     Direccion = @Direccion,
                     ContactoEmergencia = @Contacto,
                     TelefonoEmergencia = @TelefonoEmergencia
-                WHERE PacienteId = @Id AND Activo = 1;";
+                WHERE PacienteId = @Id AND Activo = 1;
+                SELECT CONVERT(INT, @@ROWCOUNT);";
 
             await using var conexion = new SqlConnection(_connectionString);
             await conexion.OpenAsync();
@@ -336,7 +337,7 @@ namespace ProyectoHospital.Repositories
             comando.Parameters.Add("@TelefonoEmergencia", SqlDbType.NVarChar, 20).Value =
                 NormalizarTelefono(paciente.TelefonoEmergencia);
 
-                return await comando.ExecuteNonQueryAsync() > 0;
+                return Convert.ToInt32(await comando.ExecuteScalarAsync()) == 1;
             }
             catch (Exception ex)
             {
@@ -368,14 +369,17 @@ namespace ProyectoHospital.Repositories
 
         // Desactivación lógica: conserva al paciente y sus relaciones.
         // Registra la identidad del usuario autenticado para auditoría.
-        public async Task<bool> DesactivarAsync(
-            int id,
-            int usuarioId)
+        public Task<bool> DesactivarAsync(int id, int usuarioId) =>
+            CambiarEstadoAsync(id, false, usuarioId);
+
+        public async Task<bool> CambiarEstadoAsync(int id, bool activar, int usuarioId)
         {
             const string sql = @"
+        SET NOCOUNT ON;
         UPDATE dbo.Pacientes
-        SET Activo = 0
-        WHERE PacienteId = @Id AND Activo = 1;";
+        SET Activo = @Activo
+        WHERE PacienteId = @Id AND Activo <> @Activo;
+        SELECT CONVERT(INT, @@ROWCOUNT);";
 
             await using var conexion =
                 new SqlConnection(_connectionString);
@@ -399,7 +403,8 @@ namespace ProyectoHospital.Repositories
                     "@Id",
                     SqlDbType.Int).Value = id;
 
-                return await comando.ExecuteNonQueryAsync() > 0;
+                comando.Parameters.Add("@Activo", SqlDbType.Bit).Value = activar;
+                return Convert.ToInt32(await comando.ExecuteScalarAsync()) == 1;
             }
             catch (Exception ex)
             {

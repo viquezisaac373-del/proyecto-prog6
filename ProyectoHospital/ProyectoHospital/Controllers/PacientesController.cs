@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Data.SqlClient;
 using ProyectoHospital.Models.ViewModels;
 using ProyectoHospital.Repositories;
+using ProyectoHospital.Services;
 using System.Security.Claims;
 
 namespace ProyectoHospital.Controllers
@@ -93,8 +94,8 @@ namespace ProyectoHospital.Controllers
                 when (ex.Number == 2601 || ex.Number == 2627)
             {
                 // Registrar el evento sin mostrar detalles técnicos al usuario.
-                _logger.LogWarning(
-                    "Se intentó registrar una identificación duplicada.");
+                await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                    .RegistrarAsync(HttpContext, "IDENTIFICACION_DUPLICADA", ex);
 
                 // Mostrar el mensaje junto al campo correspondiente.
                 ModelState.AddModelError(
@@ -108,9 +109,8 @@ namespace ProyectoHospital.Controllers
             {
                 // Registrar el error para diagnóstico sin exponer
                 // detalles internos de SQL Server al usuario.
-                _logger.LogError(
-                    ex,
-                    "Error SQL al registrar un paciente.");
+                await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                    .RegistrarAsync(HttpContext, "FALLO_REGISTRO_PACIENTE", ex);
 
                 ModelState.AddModelError(
                     string.Empty,
@@ -121,9 +121,8 @@ namespace ProyectoHospital.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(
-                    ex,
-                    "Error inesperado en el registro de pacientes.");
+                await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                    .RegistrarAsync(HttpContext, "FALLO_REGISTRO_PACIENTE", ex);
 
                 ModelState.AddModelError(
                     string.Empty,
@@ -141,7 +140,12 @@ namespace ProyectoHospital.Controllers
             var modelo = await _pacientes.ObtenerParaEdicionAsync(id);
 
             if (modelo == null)
-                return NotFound();
+            {
+                await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                    .RegistrarAsync(HttpContext, "EDICION_PACIENTE_NO_DISPONIBLE");
+                TempData["MensajeError"] = "El paciente no existe o está inactivo. Si corresponde, reactívelo antes de editar.";
+                return RedirectToAction(nameof(Index));
+            }
 
             return View("Create", modelo);
         }
@@ -174,7 +178,12 @@ namespace ProyectoHospital.Controllers
                     usuarioId);
 
                 if (!actualizado)
-                    return NotFound();
+                {
+                    await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                        .RegistrarAsync(HttpContext, "EDICION_PACIENTE_NO_DISPONIBLE");
+                    TempData["MensajeError"] = "El paciente no está disponible para edición. Revise su estado.";
+                    return RedirectToAction(nameof(Index));
+                }
 
                 TempData["MensajeExito"] =
                     "Los datos del paciente se actualizaron correctamente.";
@@ -192,7 +201,8 @@ namespace ProyectoHospital.Controllers
             }
             catch (SqlException ex)
             {
-                _logger.LogError(ex, "Error al actualizar el paciente.");
+                await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                    .RegistrarAsync(HttpContext, "FALLO_EDICION_PACIENTE", ex);
 
                 ModelState.AddModelError(
                     string.Empty,
@@ -206,7 +216,13 @@ namespace ProyectoHospital.Controllers
         // No elimina registros de la base de datos.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Desactivar(int id)
+        public Task<IActionResult> Desactivar(int id) => CambiarEstadoPacienteAsync(id, false);
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> Reactivar(int id) => CambiarEstadoPacienteAsync(id, true);
+
+        private async Task<IActionResult> CambiarEstadoPacienteAsync(int id, bool activar)
         {
             // Obtener el identificador del usuario autenticado.
             if (!int.TryParse(
@@ -221,21 +237,23 @@ namespace ProyectoHospital.Controllers
 
             try
             {
-                bool resultado = await _pacientes.DesactivarAsync(
-                    id,
-                    usuarioId);
+                bool resultado = await _pacientes.CambiarEstadoAsync(id, activar, usuarioId);
+                if (!resultado)
+                    await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                        .RegistrarAsync(HttpContext, "CAMBIO_ESTADO_PACIENTE_NO_DISPONIBLE");
 
                 TempData[resultado ? "MensajeExito" : "MensajeError"] =
                     resultado
-                        ? "Paciente desactivado correctamente."
-                        : "El paciente no existe o ya estaba inactivo.";
+                        ? (activar ? "Paciente reactivado correctamente." : "Paciente desactivado correctamente.")
+                        : "El paciente no existe o ya tiene el estado solicitado.";
             }
             catch (SqlException ex)
             {
-                _logger.LogError(ex, "Error al desactivar el paciente.");
+                string referencia = await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                    .RegistrarAsync(HttpContext, "FALLO_ESTADO_PACIENTE", ex);
 
                 TempData["MensajeError"] =
-                    "No fue posible desactivar al paciente.";
+                    $"No fue posible cambiar el estado del paciente. Referencia: {referencia}.";
             }
 
             return RedirectToAction(nameof(Index));
