@@ -140,9 +140,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                         .GetRequiredService<ILoggerFactory>()
                         .CreateLogger("Hospinomenal.ValidacionSesion");
 
-                    logger.LogError(ex,
-                        "No fue posible revalidar la sesión del usuario {UsuarioId}.",
-                        usuarioId);
+                    logger.LogError("No fue posible revalidar la sesión del usuario {UsuarioId}.", usuarioId);
+                    await context.HttpContext.RequestServices
+                        .GetRequiredService<ProyectoHospital.Services.RegistroIncidentesHttp>()
+                        .RegistrarAsync(context.HttpContext, "FALLO_REVALIDACION_SESION", ex);
                 }
             }
 
