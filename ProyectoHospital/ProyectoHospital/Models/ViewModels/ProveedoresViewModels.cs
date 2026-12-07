@@ -32,9 +32,9 @@ public sealed class AltaProductoInventarioViewModel
     [Required, RegularExpression(@"^[A-Za-z0-9_-]{3,50}$")]
     [Display(Name = "Código interno")]
     public string Codigo { get; set; } = "";
-    [Required, RegularExpression("^(Medicamentos|Equipos|Instrumentos|Bebidas|Alimentos|Higiene personal|Artículos generales)$",
-        ErrorMessage = "Seleccione una categoría de producto válida.")]
-    public string Categoria { get; set; } = "Medicamentos";
+    [Required, RegularExpression("^(Equipos|Instrumentos|Bebidas|Alimentos|Higiene personal|Artículos generales)$",
+        ErrorMessage = "Seleccione una categoría no farmacológica. Los medicamentos se registran en su catálogo.")]
+    public string Categoria { get; set; } = "Instrumentos";
     [StringLength(300)]
     public string? Descripcion { get; set; }
 }

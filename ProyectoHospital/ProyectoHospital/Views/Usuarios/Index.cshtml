@@ -12,8 +12,6 @@
             <p class="text-muted mb-0">Cuentas de acceso y roles del hospital. Las altas de clientes se realizan por separado.</p>
         </div>
         <div class="d-flex gap-2">
-            <a asp-controller="ClientesUsuarios" asp-action="Vincular" class="btn btn-outline-primary">Vincular cliente existente</a>
-            <a asp-action="Vincular" class="btn btn-outline-primary">Vincular empleado existente (@Model.CantidadSinCuenta)</a>
             <a asp-action="Crear" class="btn btn-primary">Nuevo empleado y usuario</a>
         </div>
     </div>
@@ -28,8 +26,23 @@
     }
 
     <div class="alert alert-info">
-        Los empleados sin cuenta no pueden iniciar sesión. La cuenta <strong>admin</strong> puede mantenerse
-        sin empleado vinculado; no es necesario modificarla.
+        El alta habitual de personal crea el empleado y su cuenta en una sola operación. Los clientes nuevos se registran en el portal.
+        La cuenta <strong>admin</strong> puede mantenerse sin empleado vinculado.
+        <details class="mt-2">
+            <summary>Regularizar registros existentes sin cuenta</summary>
+            <p class="small mb-2 mt-2">Solo para personas ya registradas en el hospital y previa verificación de identidad. No duplique su registro ni cree una cuenta sin vinculación.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-controller="ClientesUsuarios" asp-action="Vincular" class="btn btn-sm btn-outline-primary">Crear acceso para cliente existente</a>
+                @if (Model.CantidadSinCuenta > 0)
+                {
+                    <a asp-action="Vincular" class="btn btn-sm btn-outline-primary">Crear acceso para empleado existente (@Model.CantidadSinCuenta)</a>
+                }
+                else
+                {
+                    <span class="small align-self-center">No hay empleados activos sin cuenta.</span>
+                }
+            </div>
+        </details>
     </div>
 
     <div class="table-responsive">
