@@ -49,12 +49,17 @@ public class VisitantesController : Controller
                     fechaHasta,
                     estado);
 
+            // Los indicadores representan todo el hospital, no el subconjunto filtrado.
+            ViewBag.RegistrosIndicadores = string.IsNullOrWhiteSpace(buscar) &&
+                fechaDesde is null && fechaHasta is null && string.IsNullOrWhiteSpace(estado)
+                ? registros : await _visitantes.ConsultarVisitantesAsync();
+
             return View(registros);
         }
         catch (SqlException ex)
         {
-            _logger.LogError(
-                ex, "Error al consultar visitantes.");
+            await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                .RegistrarAsync(HttpContext, "FALLO_CONSULTA_VISITAS", ex);
 
             TempData["Error"] =
                 "No se pudieron consultar las visitas.";
@@ -160,6 +165,8 @@ public class VisitantesController : Controller
                 await _visitantes.TieneVisitaActivaAsync(
                     visitanteExistente.VisitanteId))
             {
+                await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                    .RegistrarAsync(HttpContext, "ENTRADA_VISITANTE_DUPLICADA");
                 ModelState.AddModelError(
                     "visitante.NumeroIdentificacion",
                     "El visitante ya tiene una visita activa. " +
@@ -185,8 +192,8 @@ public class VisitantesController : Controller
         }
         catch (SqlException ex)
         {
-            _logger.LogError(
-                ex, "Error al registrar entrada de visitante.");
+            await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                .RegistrarAsync(HttpContext, "FALLO_ENTRADA_VISITANTE", ex);
 
             // Mostrar mensajes comprensibles para el usuario.
 
@@ -291,8 +298,8 @@ public class VisitantesController : Controller
         }
         catch (SqlException ex)
         {
-            _logger.LogError(
-                ex, "Error al registrar salida de visitante.");
+            await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                .RegistrarAsync(HttpContext, "FALLO_SALIDA_VISITANTE", ex);
 
             TempData["Error"] = ex.Number switch
             {
@@ -378,8 +385,8 @@ public class VisitantesController : Controller
         }
         catch (SqlException ex)
         {
-            _logger.LogError(
-                ex, "Error al buscar visitante.");
+            await HttpContext.RequestServices.GetRequiredService<RegistroIncidentesHttp>()
+                .RegistrarAsync(HttpContext, "FALLO_BUSQUEDA_VISITANTE", ex);
 
             return StatusCode(500, new
             {
