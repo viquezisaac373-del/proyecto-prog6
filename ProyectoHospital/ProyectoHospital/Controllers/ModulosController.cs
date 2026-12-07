@@ -7,6 +7,7 @@ using System.Security.Claims;
 namespace ProyectoHospital.Controllers
 {
     [Authorize(Roles = "Administrador,Medico,Médico,Secretaria,Recepcion,Cliente")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public class ModulosController : Controller
     {
         private readonly DashboardRepository _dashboard;
@@ -36,7 +37,8 @@ namespace ProyectoHospital.Controllers
 
             try
             {
-                int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int usuarioId);
+                if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int usuarioId) || usuarioId <= 0)
+                    return Forbid();
 
                 switch (rol)
                 {

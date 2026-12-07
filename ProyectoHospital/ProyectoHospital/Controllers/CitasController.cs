@@ -300,6 +300,7 @@ namespace ProyectoHospital.Controllers
 
         [HttpGet]
         [Authorize(Roles = RolesGestion)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> HorasDisponibles(int medicoId, DateTime? fecha, int? pacienteId, int? excluirCitaId)
         {
             if (medicoId <= 0 || !fecha.HasValue)

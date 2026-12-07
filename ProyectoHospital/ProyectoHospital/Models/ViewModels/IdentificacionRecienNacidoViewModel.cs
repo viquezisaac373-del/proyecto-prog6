@@ -10,8 +10,8 @@ namespace ProyectoHospital.Models.ViewModels
         [Required(ErrorMessage = "La identificación oficial es obligatoria.")]
         [StringLength(9, MinimumLength = 9,
             ErrorMessage = "La cédula costarricense debe contener exactamente 9 dígitos.")]
-        [RegularExpression(@"^(?!0{9}$)[0-9]{9}$",
-            ErrorMessage = "La cédula debe contener exactamente 9 dígitos numéricos y no ser solo ceros.")]
+        [RegularExpression(FormatosIdentidadContacto.CedulaNumerica,
+            ErrorMessage = "La cédula debe contener 9 dígitos y comenzar entre 1 y 9.")]
         public string NumeroIdentificacion { get; set; } = "";
     }
 }

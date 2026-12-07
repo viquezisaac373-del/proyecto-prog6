@@ -91,16 +91,19 @@ public sealed class MedicamentoFormViewModel : IValidatableObject
     [Display(Name = "Código")]
     public string Codigo { get; set; } = string.Empty;
 
+    [Required(ErrorMessage = "Indique descripción.")]
     [StringLength(300, ErrorMessage = "La descripción admite hasta 300 caracteres.")]
     [RegularExpression(ValidacionesCatalogo.PatronTexto, ErrorMessage = ValidacionesCatalogo.MensajeTexto)]
     [Display(Name = "Descripción")]
     public string? Descripcion { get; set; }
 
+    [Required(ErrorMessage = "Indique presentación.")]
     [StringLength(100, ErrorMessage = "La presentación admite hasta 100 caracteres.")]
     [RegularExpression(ValidacionesCatalogo.PatronPresentacion, ErrorMessage = ValidacionesCatalogo.MensajePresentacion)]
     [Display(Name = "Presentación")]
     public string? Presentacion { get; set; }
 
+    [Required(ErrorMessage = "Indique vía de administración.")]
     [StringLength(30, ErrorMessage = "La vía admite hasta 30 caracteres.")]
     [RegularExpression(ValidacionesCatalogo.PatronSoloLetras, ErrorMessage = ValidacionesCatalogo.MensajeSoloLetras)]
     [Display(Name = "Vía de administración")]
@@ -110,11 +113,13 @@ public sealed class MedicamentoFormViewModel : IValidatableObject
     [Display(Name = "Frecuencia (cada cuántas horas)")]
     public int? FrecuenciaHoras { get; set; }
 
+    [Required(ErrorMessage = "Indique indicación de uso.")]
     [StringLength(500, ErrorMessage = "Las indicaciones admiten hasta 500 caracteres.")]
     [RegularExpression(ValidacionesCatalogo.PatronTexto, ErrorMessage = ValidacionesCatalogo.MensajeTexto)]
     [Display(Name = "Indicaciones de uso")]
     public string? IndicacionesUso { get; set; }
 
+    [Required(ErrorMessage = "Indique restricciones.")]
     [StringLength(500, ErrorMessage = "Las restricciones admiten hasta 500 caracteres.")]
     [RegularExpression(ValidacionesCatalogo.PatronTexto, ErrorMessage = ValidacionesCatalogo.MensajeTexto)]
     [Display(Name = "Restricciones")]
@@ -133,7 +138,7 @@ public sealed class MedicamentoFormViewModel : IValidatableObject
     public decimal PrecioVenta { get; set; }
 
     [Display(Name = "Disponible para la venta")]
-    public bool Vendible { get; set; } = true;
+    public bool Vendible { get; set; }
 
     [DataType(DataType.Date)]
     [Display(Name = "Fecha de vencimiento")]
@@ -149,6 +154,12 @@ public sealed class MedicamentoFormViewModel : IValidatableObject
             yield return new ValidationResult(
                 "Un medicamento disponible para la venta debe tener un precio mayor a 0.",
                 new[] { nameof(PrecioVenta) });
+
+        if (Vendible && !FechaVencimiento.HasValue)
+            yield return new ValidationResult("Indique el vencimiento del medicamento vendible.", new[] { nameof(FechaVencimiento) });
+
+        if (Vendible && RequiereReceta)
+            yield return new ValidationResult("Los medicamentos con receta no se habilitan para venta pública en esta versión.", new[] { nameof(Vendible) });
 
         bool vencido = FechaVencimiento.HasValue && FechaVencimiento.Value.Date < DateTime.Today;
         if (vencido && Vendible)

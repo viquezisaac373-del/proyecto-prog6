@@ -10,6 +10,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Configuración de MVC.
 builder.Services.AddControllersWithViews();
 
+// Protección global, también activa en QA.
+builder.Services.AddExceptionHandler<ProyectoHospital.Services.ManejadorGlobalExcepciones>();
+builder.Services.AddProblemDetails();
+
 // HU09: Registrar el repositorio de pacientes.
 // Debe realizarse ANTES de builder.Build() para
 // permitir su uso mediante inyección de dependencias.
@@ -37,8 +41,7 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     ProyectoHospital.Repositories.BitacoraRepository>();
 
-builder.Services.AddScoped<
-    ProyectoHospital.Repositories.DashboardRepository>();
+builder.Services.AddScoped<ProyectoHospital.Repositories.DashboardRepository>();
 
 // HU28 y HU29: medicamentos, enfermedades y asociaciones terapéuticas.
 builder.Services.AddScoped<ProyectoHospital.Repositories.EnfermedadesRepository>();
@@ -124,7 +127,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
                     // También revocar cookies con permisos que ya no correspondan.
                     sesionValida = activo && rolesActuales.Count > 0 &&
-                        rolesCookie.SetEquals(rolesActuales);
+                        rolesCookie.SetEquals(rolesActuales) &&
+                        (!rolesActuales.Any(r => string.Equals(r, "Cliente", StringComparison.OrdinalIgnoreCase)) || rolesActuales.Count == 1);
                 }
                 catch (Exception ex)
                 {
@@ -160,10 +164,11 @@ builder.Services.AddAuthorization(options =>
 // Construir la aplicación después de registrar los servicios.
 var app = builder.Build();
 
-// Configuración del entorno.
+// No mostrar detalles técnicos al usuario, incluso en Development.
+app.UseExceptionHandler();
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 

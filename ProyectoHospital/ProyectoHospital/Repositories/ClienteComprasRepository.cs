@@ -33,6 +33,8 @@ SELECT TOP (100) i.InventarioId,i.Codigo,i.Nombre_del_Producto,i.PrecioVenta,s.S
 FROM dbo.Inventario i
 JOIN dbo.vw_StockInventario s ON s.InventarioId=i.InventarioId
 WHERE i.Activo=1 AND i.Vendible=1 AND i.PrecioVenta>0 AND s.StockActual>0
+AND NOT EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+AND (COALESCE(i.Categoria,N'')<>N'Medicamentos' OR EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND med.Activo=1))
 AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento>=CONVERT(date,SYSDATETIME()))
 ORDER BY i.Nombre_del_Producto,i.InventarioId;";
         var lista = new List<ProductoVentaOpcion>();
@@ -166,6 +168,8 @@ FROM dbo.Inventario i WITH(UPDLOCK,HOLDLOCK)
 JOIN dbo.vw_StockInventario s ON s.InventarioId=i.InventarioId
 WHERE i.InventarioId=@Id AND i.Activo=1 AND i.Vendible=1
 AND i.PrecioVenta>0
+AND NOT EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+AND (COALESCE(i.Categoria,N'')<>N'Medicamentos' OR EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND med.Activo=1))
 AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento>=CONVERT(date,SYSDATETIME()));";
             var precios=new Dictionary<int,decimal>();
             foreach(var item in articulos.OrderBy(x=>x.InventarioId))
@@ -249,6 +253,7 @@ WHERE uc.UsuarioId=@Usuario AND v.VentaId=@Venta AND v.Origen=N'Portal' AND v.Es
                 if(Convert.ToInt32(await cmd.ExecuteScalarAsync())!=1)
                     throw new InvalidOperationException("No existe un pedido propio pendiente.");
             }
+            await VentaRepository.ExigirMedicamentosVendiblesAsync(cn,tx,ventaId);
             using(var cmd=new SqlCommand("dbo.usp_EmitirFactura",cn,tx))
             {
                 cmd.CommandType=CommandType.StoredProcedure;cmd.CommandTimeout=30;

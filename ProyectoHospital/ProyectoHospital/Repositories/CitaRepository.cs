@@ -879,15 +879,8 @@ namespace ProyectoHospital.Repositories
                 Motivo
             )
             OUTPUT INSERTED.CitaId INTO @Ids (CitaId)
-            VALUES
-            (
-                @PacienteId,
-                @EmpleadoId,
-                @UsuarioId,
-                @FechaHora,
-                @TipoCita,
-                @Motivo
-            );
+            SELECT @PacienteId, @EmpleadoId, @UsuarioId, @FechaHora, @TipoCita, @Motivo
+            WHERE @FechaHora > SYSDATETIME();
 
             SELECT CitaId FROM @Ids;";
 
@@ -920,8 +913,10 @@ namespace ProyectoHospital.Repositories
                         "@Motivo", SqlDbType.NVarChar, 300).Value =
                         motivo;
 
-                    citaId = Convert.ToInt32(
-                        await comando.ExecuteScalarAsync());
+                    var idInsertado = await comando.ExecuteScalarAsync();
+                    if (idInsertado is null || idInsertado is DBNull)
+                        throw new InvalidOperationException("La hora seleccionada ya pasó según el reloj de la base de datos. Actualice las horas disponibles.");
+                    citaId = Convert.ToInt32(idInsertado);
                 }
 
                 // 7. Conservar auditoría existente de citas.

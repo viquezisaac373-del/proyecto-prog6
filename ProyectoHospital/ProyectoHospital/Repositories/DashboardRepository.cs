@@ -17,8 +17,8 @@ public sealed class DashboardRepository
     private async Task<SqlConnection> AbrirAsync()
     {
         var cn = new SqlConnection(_cadena);
-        await cn.OpenAsync();
-        return cn;
+        try { await cn.OpenAsync(); return cn; }
+        catch { await cn.DisposeAsync(); throw; }
     }
 
     private static SqlCommand Comando(SqlConnection cn, string sql, DateTime? hoy = null)
@@ -102,7 +102,7 @@ SELECT
 
         d.Kpis.Add(new KpiTarjeta { Titulo = "Pacientes activos", Valor = pacientes.ToString("N0"), Variante = "info", Controller = "Pacientes", Action = "Index" });
         d.Kpis.Add(new KpiTarjeta { Titulo = "Citas de hoy", Valor = citasHoy.ToString(), Detalle = $"{atendidas} atendidas · {enEspera} en espera", Variante = "success", Controller = "Citas", Action = "Index" });
-        d.Kpis.Add(new KpiTarjeta { Titulo = "Emergencias de hoy", Valor = emergHoy.ToString(), Detalle = $"{emergActivas} activas", Variante = emergActivas > 0 ? "danger" : "secondary", Controller = "Citas", Action = "Index" });
+        d.Kpis.Add(new KpiTarjeta { Titulo = "Emergencias de hoy", Valor = emergHoy.ToString(), Detalle = $"{emergActivas} activas", Variante = emergActivas > 0 ? "danger" : "secondary", Controller = "Emergencias", Action = "Index" });
         d.Kpis.Add(new KpiTarjeta { Titulo = "Cancelaciones / inasistencias hoy", Valor = canceladas.ToString(), Variante = canceladas > 0 ? "warning" : "secondary" });
         d.Kpis.Add(new KpiTarjeta { Titulo = "Visitantes en el hospital", Valor = visitantes.ToString(), Variante = "info", Controller = "Visitantes", Action = "Index" });
         d.Kpis.Add(new KpiTarjeta { Titulo = "Nacimientos del mes", Valor = nacMes.ToString(), Variante = "secondary", Controller = "RecienNacidos", Action = "Index" });
@@ -110,7 +110,7 @@ SELECT
         d.Kpis.Add(new KpiTarjeta { Titulo = "Inventario bajo el mínimo", Valor = bajoMin.ToString(), Detalle = $"{porVencer} por vencer (30 días) · {vencidos} vencidos", Variante = (bajoMin > 0 || vencidos > 0) ? "warning" : "success", Controller = "Medicamentos", Action = "Index" });
 
         if (emergActivas > 0)
-            d.Alertas.Add(new DashboardAlerta { Nivel = "danger", Texto = $"{emergActivas} emergencia(s) activa(s) hoy.", Controller = "Citas", Action = "Index" });
+            d.Alertas.Add(new DashboardAlerta { Nivel = "danger", Texto = $"{emergActivas} emergencia(s) activa(s) hoy.", Controller = "Emergencias", Action = "Index" });
         if (esperaLarga > 0)
             d.Alertas.Add(new DashboardAlerta { Nivel = "danger", Texto = $"{esperaLarga} paciente(s) llevan más de 60 minutos esperando.", Controller = "AtencionMedica", Action = "Index" });
         if (bajoMin > 0)
@@ -140,21 +140,50 @@ ORDER BY (s.StockActual - s.StockMinimo), s.Nombre_del_Producto;";
         }
 
         const string sqlSerie = @"
-SELECT CONVERT(DATE, Fecha_Hora) AS Dia, COUNT(*) AS Total
+SELECT CONVERT(DATE, Fecha_Hora) AS Dia, COUNT(*) AS Total,
+       SUM(CASE WHEN Estado = N'Atendida' THEN 1 ELSE 0 END) AS Atendidas
 FROM dbo.Citas
 WHERE Fecha_Hora >= DATEADD(DAY, -6, @Hoy) AND Fecha_Hora < @Manana AND Estado <> N'Cancelada'
 GROUP BY CONVERT(DATE, Fecha_Hora);";
-        var porDia = new Dictionary<DateTime, int>();
+        var porDia = new Dictionary<DateTime, (int Total, int Atendidas)>();
         await using (var cmd = Comando(cn, sqlSerie, hoy))
         await using (var r = await cmd.ExecuteReaderAsync())
         {
             while (await r.ReadAsync())
-                porDia[r.GetDateTime(0).Date] = r.GetInt32(1);
+                porDia[r.GetDateTime(0).Date] = (r.GetInt32(1), r.GetInt32(2));
         }
         for (int i = 6; i >= 0; i--)
         {
             var dia = hoy.AddDays(-i);
-            d.CitasUltimos7Dias.Add(new CitasDiaFila { Fecha = dia, Total = porDia.GetValueOrDefault(dia) });
+            var valor = porDia.GetValueOrDefault(dia);
+            d.CitasUltimos7Dias.Add(new CitasDiaFila { Fecha = dia, Total = valor.Total, Atendidas = valor.Atendidas });
+        }
+
+        const string sqlResumen = @"
+SELECT Estado, COUNT(*) FROM dbo.Citas
+WHERE Fecha_Hora >= @Hoy AND Fecha_Hora < @Manana GROUP BY Estado;
+SELECT COALESCE(NULLIF(e.Especialidad, N''), N'Sin especialidad'), COUNT(*)
+FROM dbo.Citas c JOIN dbo.Empleados e ON e.EmpleadoId = c.EmpleadoId
+WHERE c.Fecha_Hora >= DATEADD(DAY, -29, @Hoy) AND c.Fecha_Hora < @Manana
+  AND c.Estado <> N'Cancelada'
+GROUP BY COALESCE(NULLIF(e.Especialidad, N''), N'Sin especialidad');
+SELECT COUNT(*), COUNT(DISTINCT PacienteId) FROM dbo.Citas
+WHERE Estado = N'Atendida' AND Fecha_Hora >= DATEFROMPARTS(YEAR(@Hoy), MONTH(@Hoy), 1)
+  AND Fecha_Hora < @Manana;";
+        await using (var cmd = Comando(cn, sqlResumen, hoy))
+        await using (var lector = await cmd.ExecuteReaderAsync())
+        {
+            while (await lector.ReadAsync())
+                d.CitasHoyPorEstado.Add(new ConteoFila { Nombre = lector.GetString(0), Total = lector.GetInt32(1) });
+            await lector.NextResultAsync();
+            while (await lector.ReadAsync())
+                d.PorEspecialidad.Add(new ConteoFila { Nombre = lector.GetString(0), Total = lector.GetInt32(1) });
+            await lector.NextResultAsync();
+            if (await lector.ReadAsync())
+            {
+                d.AtendidasMes = lector.GetInt32(0);
+                d.PacientesMes = lector.GetInt32(1);
+            }
         }
 
         return d;
@@ -170,7 +199,7 @@ GROUP BY CONVERT(DATE, Fecha_Hora);";
 SELECT e.EmpleadoId
 FROM dbo.Usuarios u
 JOIN dbo.Empleados e ON e.EmpleadoId = u.EmpleadoId
-WHERE u.UsuarioId = @U AND e.EsMedico = 1 AND e.Activo = 1;";
+WHERE u.UsuarioId = @U AND u.Activo = 1 AND e.EsMedico = 1 AND e.Activo = 1;";
         await using (var cmd = Comando(cn, sqlMedico))
         {
             cmd.Parameters.Add("@U", SqlDbType.Int).Value = usuarioId;
@@ -206,7 +235,7 @@ JOIN dbo.Pacientes p ON p.PacienteId = c.PacienteId
 WHERE c.EmpleadoId = @M AND c.RequiereControl = 1 AND c.FechaControlSugerida IS NOT NULL
   AND c.Estado = N'Atendida'
   AND c.FechaControlSugerida <= DATEADD(DAY, 14, CONVERT(DATE, @Hoy))
-  AND NOT EXISTS (SELECT 1 FROM dbo.SeguimientosCitas s WHERE s.CitaOrigenId = c.CitaId)
+  AND NOT EXISTS (SELECT 1 FROM dbo.SeguimientosCitas s JOIN dbo.Citas f ON f.CitaId = s.CitaSeguimientoId WHERE s.CitaOrigenId = c.CitaId AND f.Estado NOT IN (N'Cancelada', N'NoAsistio'))
 ORDER BY c.FechaControlSugerida;";
         await using (var cmd = Comando(cn, sqlSeg, hoy))
         {
@@ -339,46 +368,20 @@ ORDER BY c.HoraLlegada DESC;";
             while (await r.ReadAsync()) d.LlegadasHoy.Add(LeerCita(r));
         }
 
-        const string sqlVis = @"
-SELECT TOP 15 CONCAT(vt.Nombre, N' ', vt.Apellidos),
-       CASE WHEN p.PacienteId IS NULL THEN NULL ELSE CONCAT(p.Nombre, N' ', p.Apellidos) END,
-       rv.FechaHoraEntrada
-FROM dbo.RegistroVisitas rv
-JOIN dbo.Visitantes vt ON vt.VisitanteId = rv.VisitanteId
-LEFT JOIN dbo.Pacientes p ON p.PacienteId = rv.PacienteId
-WHERE rv.FechaHoraSalida IS NULL
-ORDER BY rv.FechaHoraEntrada;";
-        await using (var cmd = Comando(cn, sqlVis))
-        await using (var r = await cmd.ExecuteReaderAsync())
-        {
-            while (await r.ReadAsync())
-                d.VisitantesDentro.Add(new VisitaActivaFila
-                {
-                    Visitante = r.GetString(0),
-                    Paciente = Texto(r, 1),
-                    Entrada = r.GetDateTime(2)
-                });
-        }
-
         const string sqlKpi = @"
 SELECT
  (SELECT COUNT(*) FROM dbo.Citas WHERE HoraLlegada >= @Hoy AND HoraLlegada < @Manana),
- (SELECT COUNT(*) FROM dbo.Citas WHERE Fecha_Hora >= @Hoy AND Fecha_Hora < @Manana AND Estado = N'Programada' AND HoraLlegada IS NULL),
- (SELECT COUNT(*) FROM dbo.RegistroVisitas WHERE FechaHoraSalida IS NULL),
- (SELECT COUNT(*) FROM dbo.RegistroVisitas WHERE FechaHoraEntrada >= @Hoy AND FechaHoraEntrada < @Manana);";
-        int llegadas, pendientes, dentro, visitasHoy;
+ (SELECT COUNT(*) FROM dbo.Citas WHERE Fecha_Hora >= @Hoy AND Fecha_Hora < @Manana AND Estado = N'Programada' AND HoraLlegada IS NULL);";
+        int llegadas, pendientes;
         await using (var cmd = Comando(cn, sqlKpi, hoy))
         await using (var r = await cmd.ExecuteReaderAsync())
         {
             await r.ReadAsync();
             llegadas = r.GetInt32(0); pendientes = r.GetInt32(1);
-            dentro = r.GetInt32(2); visitasHoy = r.GetInt32(3);
         }
 
         d.Kpis.Add(new KpiTarjeta { Titulo = "Pacientes llegados hoy", Valor = llegadas.ToString(), Variante = "success", Controller = "Citas", Action = "Index" });
         d.Kpis.Add(new KpiTarjeta { Titulo = "Pendientes de llegar", Valor = pendientes.ToString(), Variante = pendientes > 0 ? "info" : "secondary", Controller = "Citas", Action = "Index" });
-        d.Kpis.Add(new KpiTarjeta { Titulo = "Visitantes dentro", Valor = dentro.ToString(), Variante = "info", Controller = "Visitantes", Action = "Index" });
-        d.Kpis.Add(new KpiTarjeta { Titulo = "Visitas registradas hoy", Valor = visitasHoy.ToString(), Variante = "secondary" });
 
         return d;
     }
@@ -388,7 +391,7 @@ SELECT
         await using var cn = await AbrirAsync();
 
         int? clienteId;
-        await using (var cmd = Comando(cn, "SELECT ClienteId FROM dbo.UsuarioCliente WHERE UsuarioId = @U;"))
+        await using (var cmd = Comando(cn, "SELECT uc.ClienteId FROM dbo.UsuarioCliente uc JOIN dbo.Clientes cl ON cl.ClienteId = uc.ClienteId AND cl.Activo = 1 JOIN dbo.Usuarios u ON u.UsuarioId = uc.UsuarioId AND u.Activo = 1 WHERE uc.UsuarioId = @U;"))
         {
             cmd.Parameters.Add("@U", SqlDbType.Int).Value = usuarioId;
             var o = await cmd.ExecuteScalarAsync();
@@ -406,7 +409,7 @@ FROM dbo.ClientePaciente cp
 JOIN dbo.Citas c ON c.PacienteId = cp.PacienteId
 JOIN dbo.Pacientes p ON p.PacienteId = c.PacienteId
 JOIN dbo.Empleados e ON e.EmpleadoId = c.EmpleadoId
-WHERE cp.ClienteId = @C AND c.Fecha_Hora >= @Ahora
+WHERE cp.ClienteId = @C AND p.Activo = 1 AND c.Fecha_Hora >= @Ahora
   AND c.Estado IN (N'Programada', N'EnEspera')
 ORDER BY c.Fecha_Hora;";
         await using (var cmd = Comando(cn, sql))

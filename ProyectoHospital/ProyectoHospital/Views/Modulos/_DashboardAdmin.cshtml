@@ -166,31 +166,16 @@
         }
     </div>
     <div class="col-xxl-3 d-flex flex-column gap-3">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span>Médicos disponibles</span><small class="text-muted fw-normal">Hoy</small>
-            </div>
-            <div class="card-body pt-1">
-                @foreach (var m in Model.MedicosHoy)
-                {
-                    <div class="dx-row">
-                        <span class="dx-av">@Ini(m.Medico)</span>
-                        <div class="flex-grow-1">
-                            <div class="t">@m.Medico</div>
-                            <div class="s">@(m.Especialidad ?? "Medicina general")</div>
-                        </div>
-                        <span class="badge text-bg-@(m.Libres == 0 ? "danger" : "success")" title="Espacios libres">@m.Libres</span>
-                    </div>
-                }
-                @if (Model.MedicosHoy.Count == 0)
-                {
-                    <p class="text-muted mb-0">Ningún médico con horario hoy.</p>
-                }
-            </div>
-        </div>
+        <a asp-controller="DisponibilidadMedica" asp-action="Index" class="btn btn-outline-primary">Consultar horarios médicos</a>
 
         <div class="dx-hero">
-            <div class="ic"><i class="bi bi-heart-pulse"></i></div>
+            <div class="ic" aria-hidden="true">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>
+                    <path d="M3 12h5l2-4 3 8 2-4h6"/>
+                </svg>
+            </div>
             <h3>Resumen del mes</h3>
             <small>Atención médica acumulada</small>
             <div class="stats">

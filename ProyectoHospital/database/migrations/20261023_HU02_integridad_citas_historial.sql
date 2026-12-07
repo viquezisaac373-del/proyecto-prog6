@@ -4,7 +4,7 @@
    Cambio probado en SQL Server Express (capturas de UTC Agile, 23/10/2026).
    No sustituye la creación inicial del esquema.
 */
-USE Hospital_DB4;
+USE Hospital_DB;
 GO
 
 /* 1. Mantener la validación de historial para INSERT y UPDATE. */

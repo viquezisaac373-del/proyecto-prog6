@@ -1,25 +1,24 @@
-﻿@model ErrorViewModel
+@model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "No pudimos completar su solicitud";
+    Layout = null;
 }
-
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
-
-@if (Model.ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@Model.RequestId</code>
-    </p>
-}
-
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hospinomenal | Incidente</title>
+</head>
+<body style="font-family:Arial,sans-serif;margin:3rem auto;padding:1rem;max-width:620px;color:#243247">
+    <h1>Hospinomenal</h1>
+    <h2>No pudimos completar su solicitud</h2>
+    <p>Antes de repetir una operación, verifique si fue registrada correctamente.</p>
+    <p>Si el problema continúa, contacte al administrador.</p>
+    @if (Model.ShowRequestId)
+    {
+        <p>Referencia: <code>@Model.RequestId</code></p>
+    }
+    <a href="/">Regresar al inicio</a>
+</body>
+</html>

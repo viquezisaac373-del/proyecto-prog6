@@ -7,13 +7,14 @@ public sealed class AltaProveedorViewModel
     [Required, StringLength(100, MinimumLength = 3)]
     [Display(Name = "Razón social")]
     public string RazonSocial { get; set; } = "";
-    [Required, RegularExpression(@"^[A-Za-z0-9-]{4,30}$")]
+    [Required, RegularExpression(FormatosIdentidadContacto.IdentificacionProveedor, ErrorMessage = "Ingrese una cédula física, jurídica, DIMEX o pasaporte con formato válido.")]
     [Display(Name = "Identificación del proveedor")]
     public string Identificacion { get; set; } = "";
-    [Required, RegularExpression(@"^[0-9]{8,20}$")]
+    [Required, RegularExpression(FormatosIdentidadContacto.TelefonoCR, ErrorMessage = "Ingrese un teléfono costarricense válido de 8 dígitos, con +506 opcional.")]
     [Display(Name = "Teléfono")]
     public string Telefono { get; set; } = "";
     [EmailAddress, StringLength(150)]
+    [RegularExpression(FormatosIdentidadContacto.Correo, ErrorMessage = "Ingrese un correo con dominio y extensión válidos.")]
     [Display(Name = "Correo electrónico")]
     public string? Correo { get; set; }
     [Required, StringLength(250, MinimumLength = 5)]

@@ -2,18 +2,6 @@
 @{
     ViewData["Title"] = "Registrar empleado y usuario";
 }
-<link rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.8/dist/css/intlTelInput.min.css" />
-
-<style>
-    .iti, .iti .form-control {
-        width: 100%;
-    }
-
-    .iti__country-list {
-        max-width: min(350px, 90vw);
-    }
-</style>
 <div class="container my-4">
     <h2>Registrar empleado y usuario</h2>
     <p class="text-muted">Crea ambos registros juntos y asigna el rol de acceso. La operación se confirma en una sola transacción.</p>
@@ -38,12 +26,8 @@
                     <span asp-validation-for="Apellidos" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">
-                    <label for="telefonoVisible" class="form-label">Teléfono</label>
-                    <input id="telefonoVisible" type="tel" class="form-control"
-                           autocomplete="tel" inputmode="tel" required
-                           aria-describedby="errorTelefono" />
-                    <input asp-for="Telefono" type="hidden" />
-                    <div id="errorTelefono" class="text-danger small mt-1" aria-live="polite"></div>
+                    <label asp-for="Telefono" class="form-label"></label>
+                    <input asp-for="Telefono" type="tel" class="form-control" autocomplete="tel" placeholder="+506 8888-8888" maxlength="15" required />
                     <span asp-validation-for="Telefono" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">
@@ -116,7 +100,7 @@
                 </div>
             </div>
             <div class="d-flex gap-2">
-                <button id="btnRegistrar" type="submit" class="btn btn-primary" disabled>Registrar empleado y cuenta</button>
+                <button id="btnRegistrar" type="submit" class="btn btn-primary">Registrar empleado y cuenta</button>
                 <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
             </div>
         </div>
@@ -125,75 +109,4 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.8/dist/js/intlTelInput.min.js"></script>
-
-    <script>
-        (() => {
-            const formulario = document.getElementById("formRegistroEmpleado");
-            const visible = document.getElementById("telefonoVisible");
-            const telefono = document.getElementById("Telefono");
-            const error = document.getElementById("errorTelefono");
-            const boton = document.getElementById("btnRegistrar");
-            let listo = false;
-
-            if (!window.intlTelInput) {
-                error.textContent = "No se pudo cargar el selector telefónico.";
-                return;
-            }
-
-            const selector = window.intlTelInput(visible, {
-                initialCountry: "cr",
-                countryOrder: ["cr", "ni", "pa", "us", "mx", "co", "es"],
-                separateDialCode: true,
-                showFlags: true,
-                countrySearch: true,
-                strictMode: true,
-                loadUtils: () => import("https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.8/dist/js/utils.js")
-            });
-
-            selector.promise.then(() => {
-                if (telefono.value) {
-                    selector.setNumber("+" + telefono.value.replace(/\D/g, ""));
-                }
-                listo = true;
-                boton.disabled = false;
-            }).catch(() => {
-                error.textContent = "No se pudo cargar la validación telefónica. Recargue la página.";
-            });
-
-            function limpiarError() {
-                visible.setCustomValidity("");
-                error.textContent = "";
-            }
-
-            function validarTelefono() {
-                limpiarError();
-
-                if (!listo || !visible.value.trim() || !selector.isValidNumberPrecise()) {
-                    const mensaje = "Ingrese un número válido para el país seleccionado.";
-                    visible.setCustomValidity(mensaje);
-                    error.textContent = mensaje;
-                    telefono.value = "";
-                    return false;
-                }
-
-                telefono.value = selector.getNumber().replace(/\D/g, "");
-                return true;
-            }
-
-            visible.addEventListener("input", limpiarError);
-            visible.addEventListener("countrychange", limpiarError);
-            visible.addEventListener("blur", () => {
-                if (listo) validarTelefono();
-            });
-
-            formulario.addEventListener("submit", evento => {
-                if (!validarTelefono()) {
-                    evento.preventDefault();
-                    evento.stopImmediatePropagation();
-                    visible.reportValidity();
-                }
-            }, true);
-        })();
-    </script>
 }

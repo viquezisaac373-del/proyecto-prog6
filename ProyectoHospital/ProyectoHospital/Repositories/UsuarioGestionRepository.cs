@@ -65,7 +65,7 @@ ORDER BY u.Usuario;";
     {
         const string sql = @"
 SELECT RolId, Nombre_del_Rol
-FROM dbo.Roles WHERE Activo = 1
+FROM dbo.Roles WHERE Activo = 1 AND Nombre_del_Rol <> N'Cliente'
 ORDER BY Nombre_del_Rol;";
 
         var lista = new List<RolUsuarioOpcion>();
@@ -144,10 +144,10 @@ VALUES
             using (var comando = new SqlCommand(sqlEmpleado, conexion, transaccion))
             {
                 comando.Parameters.Add("@Identificacion", SqlDbType.NVarChar, 30).Value =
-                    modelo.NumeroIdentificacion.Trim();
+                    FormatosIdentidadContacto.NormalizarIdentificacion(modelo.NumeroIdentificacion.Trim());
                 comando.Parameters.Add("@Nombre", SqlDbType.NVarChar, 100).Value = modelo.Nombre.Trim();
                 comando.Parameters.Add("@Apellidos", SqlDbType.NVarChar, 150).Value = modelo.Apellidos.Trim();
-                comando.Parameters.Add("@Telefono", SqlDbType.NVarChar, 20).Value = modelo.Telefono.Trim();
+                comando.Parameters.Add("@Telefono", SqlDbType.NVarChar, 20).Value = FormatosIdentidadContacto.NormalizarTelefonoCR(modelo.Telefono.Trim());
                 comando.Parameters.Add("@Correo", SqlDbType.NVarChar, 150).Value =
                     (object?)modelo.Correo?.Trim() ?? DBNull.Value;
                 comando.Parameters.Add("@Puesto", SqlDbType.NVarChar, 80).Value = modelo.Puesto.Trim();
@@ -317,6 +317,9 @@ WHERE RolId = @RolId AND Activo = 1;";
             rol = (string?)await comando.ExecuteScalarAsync()
                 ?? throw new InvalidOperationException("El rol seleccionado no está disponible.");
         }
+
+        if (string.Equals(rol, "Cliente", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Las cuentas de cliente se crean desde el portal o mediante la vinculación de un cliente existente.");
 
         const string sqlUsuario = @"
 SELECT COUNT(1) FROM dbo.Usuarios WITH (UPDLOCK, HOLDLOCK)

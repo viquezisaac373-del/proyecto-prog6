@@ -113,8 +113,8 @@ ORDER BY a.FechaRecepcion DESC, a.AbastecimientoId DESC;";
     public async Task<int> CrearProveedorAsync(AltaProveedorViewModel p, int actor)
     {
         string nombre = p.RazonSocial.Trim();
-        string identificacion = p.Identificacion.Trim().ToUpperInvariant();
-        string telefono = p.Telefono.Trim();
+        string identificacion = FormatosIdentidadContacto.NormalizarIdentificacion(p.Identificacion.Trim().ToUpperInvariant());
+        string telefono = FormatosIdentidadContacto.NormalizarTelefonoCR(p.Telefono.Trim());
         string direccion = p.Direccion.Trim();
         string? correo = string.IsNullOrWhiteSpace(p.Correo) ? null : p.Correo.Trim();
 

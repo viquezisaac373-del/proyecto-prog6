@@ -22,6 +22,18 @@
         </div>
     </div>
 
+    <div class="alert alert-info small">
+        @if (Model.PuedeRegistrar)
+        {
+            <span>Para registrar la llegada de una cita de hoy, utilice </span>
+            <a asp-controller="Recepcion" asp-action="Index">Recepción y sala de espera</a><span>. Las citas pasadas o no programadas no se pueden editar ni cancelar.</span>
+        }
+        @if (User.IsInRole("Administrador") || User.IsInRole("Medico") || User.IsInRole("Médico"))
+        {
+            <span> Las acciones clínicas se realizan en </span><a asp-controller="AtencionMedica" asp-action="Index">Atención médica</a><span>.</span>
+        }
+    </div>
+
     @if (TempData["Exito"] is string exito)
     {
         <div class="alert alert-success" role="status">@exito</div>

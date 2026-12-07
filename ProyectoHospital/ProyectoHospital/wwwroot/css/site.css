@@ -295,6 +295,95 @@ footer {
     border-left: 4px solid var(--boton);
 }
 
+/* HU36: campana y panel de notificaciones de Carlos. */
+.notificaciones-campana {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: .35rem;
+    color: var(--texto);
+    border-radius: 50%;
+    text-decoration: none;
+}
+
+    .notificaciones-campana:hover,
+    .notificaciones-campana:focus-visible {
+        color: #fff;
+        background: var(--texto);
+    }
+
+.notificaciones-contador {
+    position: absolute;
+    top: -.15rem;
+    right: -.35rem;
+    font-size: .65rem;
+}
+
+.notificaciones-tabs .nav-link {
+    color: var(--texto);
+}
+
+    .notificaciones-tabs .nav-link:not(.active):hover,
+    .notificaciones-tabs .nav-link:not(.active):focus-visible {
+        color: #fff;
+        background: var(--texto);
+        border-color: var(--texto);
+    }
+
+    .notificaciones-tabs .nav-link.active {
+        font-weight: 600;
+        border-top: 3px solid var(--acento);
+    }
+
+.notificaciones-card {
+    border-top-left-radius: 0;
+    border-color: var(--detalle);
+}
+
+.notificacion-nueva {
+    background: var(--superficie);
+    border-left: 4px solid var(--boton);
+}
+
+.notificaciones-contenedor {
+    position: relative;
+}
+
+.notificaciones-campana.activa {
+    color: #fff;
+    background: var(--texto);
+}
+
+.panel-notificaciones {
+    position: absolute;
+    top: calc(100% + .6rem);
+    right: 0;
+    z-index: 1050;
+    width: min(420px, calc(100vw - 2rem));
+    overflow: hidden;
+    border-color: var(--detalle);
+    border-radius: .6rem;
+}
+
+    .panel-notificaciones .card-header {
+        background: #fff;
+        border-bottom: 3px solid var(--acento);
+    }
+
+    .panel-notificaciones .card-footer {
+        background: #fff;
+    }
+
+.panel-notificaciones-lista {
+    max-height: 340px;
+    overflow-y: auto;
+}
+
+    .panel-notificaciones-lista .notificacion-nueva {
+        background: var(--superficie);
+        border-left: 4px solid var(--boton);
+    }
+
 .dash {
     --dx-azul: #3f51d8;
     --dx-rosa: #ee4266;
@@ -699,92 +788,7 @@ footer {
         outline: 2px solid var(--acento);
         outline-offset: 1px;
     }
-/* HU36: campana y panel de notificaciones de Carlos. */
-.notificaciones-campana {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    padding: .35rem;
-    color: var(--texto);
-    border-radius: 50%;
-    text-decoration: none;
-}
 
-    .notificaciones-campana:hover,
-    .notificaciones-campana:focus-visible {
-        color: #fff;
-        background: var(--texto);
-    }
-
-.notificaciones-campana .notificaciones-contador {
-    position: absolute;
-    top: -.15rem;
-    right: -.35rem;
-    font-size: .65rem;
-}
-
-.notificaciones-tabs .nav-link {
-    color: var(--texto);
-}
-
-    .notificaciones-tabs .nav-link:not(.active):hover,
-    .notificaciones-tabs .nav-link:not(.active):focus-visible {
-        color: #fff;
-        background: var(--texto);
-        border-color: var(--texto);
-    }
-
-    .notificaciones-tabs .nav-link.active {
-        font-weight: 600;
-        border-top: 3px solid var(--acento);
-    }
-
-.notificaciones-card {
-    border-top-left-radius: 0;
-    border-color: var(--detalle);
-}
-
-.notificacion-nueva {
-    background: var(--superficie);
-    border-left: 4px solid var(--boton);
-}
-
-.notificaciones-contenedor {
-    position: relative;
-}
-
-.notificaciones-campana.activa {
-    color: #fff;
-    background: var(--texto);
-}
-
-.panel-notificaciones {
-    position: absolute;
-    top: calc(100% + .6rem);
-    right: 0;
-    z-index: 1050;
-    width: min(420px, calc(100vw - 2rem));
-    overflow: hidden;
-    border-color: var(--detalle);
-    border-radius: .6rem;
-}
-
-    .panel-notificaciones .card-header {
-        background: #fff;
-        border-bottom: 3px solid var(--acento);
-    }
-
-    .panel-notificaciones .card-footer {
-        background: #fff;
-    }
-
-.panel-notificaciones-lista {
-    max-height: 340px;
-    overflow-y: auto;
-}
-
-    .panel-notificaciones-lista .notificacion-nueva {
-        background: var(--superficie);
-        border-left: 4px solid var(--boton);
-    }
-
+/* Dashboard sin dependencia CDN de iconos. */
+.dash .bi { display: none; }
+.dash .dx-ic::before { content: '•'; font-size: 1.7rem; }

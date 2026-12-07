@@ -50,6 +50,8 @@ namespace ProyectoHospital.Controllers
         public async Task<IActionResult> Create(
             PacienteFormViewModel modelo)
         {
+            if (modelo.PacienteId != 0) return BadRequest();
+
             // ND se reserva al flujo especializado de recién nacidos.
             // No basta ocultarlo en el selector: se valida también en POST.
             if (modelo.TipoSangre == "ND")

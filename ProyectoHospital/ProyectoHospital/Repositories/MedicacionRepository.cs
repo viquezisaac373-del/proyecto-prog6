@@ -1,5 +1,6 @@
 ﻿using ProyectoHospital.Models;
 using Microsoft.Data.SqlClient;
+using System.Data;
 using ProyectoHospital.Models.ViewModels;
 
 namespace ProyectoHospital.Repositories;
@@ -114,7 +115,7 @@ public class MedicacionRepository
         return lista;
     }
 
-    public async Task CrearAsync(MedicacionFormViewModel form)
+    public async Task CrearAsync(MedicacionFormViewModel form, int usuarioId)
     {
         const string sql = @"
             IF NOT EXISTS (
@@ -144,6 +145,8 @@ public class MedicacionRepository
             )
                 THROW 50003, 'Este medicamento ya está asociado a esta enfermedad.', 1;
 
+            DECLARE @Nueva TABLE (MedicacionId INT NOT NULL);
+
             INSERT INTO dbo.Medicacion
             (
                 EnfermedadId,
@@ -153,6 +156,7 @@ public class MedicacionRepository
                 IntervaloHoras,
                 Tiempo_medicacion
             )
+            OUTPUT INSERTED.MedicacionId INTO @Nueva
             VALUES
             (
                 @EnfermedadId,
@@ -161,12 +165,22 @@ public class MedicacionRepository
                 @Periodicidad,
                 @IntervaloHoras,
                 @TiempoMedicacion
-            );";
+            );
+
+            INSERT INTO dbo.BitacoraAuditoria
+                (UsuarioId, Accion, Tabla_Modificada, RegistroId, VNuevos, Objeto)
+            SELECT @UsuarioId, N'CREAR_MEDICACION', N'Medicacion',
+                   CONVERT(NVARCHAR(100), MedicacionId),
+                   CONCAT(N'EnfermedadId=', @EnfermedadId, N'; MedicamentoId=', @MedicamentoId),
+                   N'MedicacionRepository.CrearAsync'
+            FROM @Nueva;";
 
         await using var cn = new SqlConnection(_conexion);
         await cn.OpenAsync();
 
-        await using var cmd = new SqlCommand(sql, cn);
+        using var tx = cn.BeginTransaction(IsolationLevel.Serializable);
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = usuarioId;
 
         cmd.Parameters.AddWithValue("@EnfermedadId", form.EnfermedadId!.Value);
         cmd.Parameters.AddWithValue("@MedicamentoId", form.MedicamentoId!.Value);
@@ -176,6 +190,8 @@ public class MedicacionRepository
         cmd.Parameters.AddWithValue("@IntervaloHoras", (object?)form.IntervaloHoras ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@TiempoMedicacion", (object?)form.TiempoMedicacion ?? DBNull.Value);
 
+        // Si el alta o la auditoría falla, la transacción no se confirma.
         await cmd.ExecuteNonQueryAsync();
+        await tx.CommitAsync();
     }
 }

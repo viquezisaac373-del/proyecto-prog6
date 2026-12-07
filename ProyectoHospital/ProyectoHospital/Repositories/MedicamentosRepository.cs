@@ -355,8 +355,10 @@ WHERE MedicamentoId = @MedicamentoId;";
         ValidacionesCatalogo.ExigirTexto(indicaciones, "Indicaciones de uso");
         ValidacionesCatalogo.ExigirTexto(restricciones, "Restricciones");
 
-        if (f.RequiereReceta && indicaciones is null)
-            throw new InvalidOperationException("Un medicamento con receta debe tener indicaciones de uso.");
+        if (descripcion is null || presentacion is null || via is null || indicaciones is null || restricciones is null)
+            throw new InvalidOperationException("Complete descripción, presentación, vía, indicaciones y restricciones.");
+        if (f.Vendible && (f.RequiereReceta || !vence.HasValue))
+            throw new InvalidOperationException("La venta requiere un medicamento sin receta y una fecha de vencimiento registrada.");
         if (esAlta && vence.HasValue && vence.Value < DateTime.Today)
             throw new InvalidOperationException("No se puede registrar un medicamento que ya está vencido.");
         if (f.Vendible && f.PrecioVenta <= 0)

@@ -122,13 +122,13 @@ namespace ProyectoHospital.Controllers
                 }
 
                 var roles = await _usuarios.ObtenerRolesAsync(usuario.UsuarioId);
-                if (roles.Count == 0)
+                if (roles.Count == 0 || (roles.Any(r => string.Equals(r, "Cliente", StringComparison.OrdinalIgnoreCase)) && roles.Count != 1))
                 {
                     await _usuarios.RegistrarAccesoAsync(
                         usuario.UsuarioId, nombreUsuario, ip, "LOGIN", "Fallido",
-                        "Credenciales correctas, pero el usuario no tiene un rol activo asignado.");
+                        "Credenciales correctas, pero los roles activos no son compatibles.");
 
-                    return ErrorLogin(model, "El usuario no tiene un rol activo asignado.");
+                    return ErrorLogin(model, "La cuenta no tiene una configuración de roles válida. Contacte a administración.");
                 }
 
                 await _usuarios.ReiniciarIntentosAsync(usuario.UsuarioId);

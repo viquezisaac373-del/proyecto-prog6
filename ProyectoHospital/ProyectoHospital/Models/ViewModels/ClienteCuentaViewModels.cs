@@ -11,7 +11,7 @@ public sealed class RegistroClienteViewModel
 
     [Required(ErrorMessage = "Indique su identificación.")]
     [StringLength(12)]
-    [RegularExpression("^[0-9]+$", ErrorMessage = "La identificación debe contener solamente números.")]
+    [RegularExpression(FormatosIdentidadContacto.IdentificacionNumerica, ErrorMessage = "Ingrese una cédula física válida o un DIMEX de 11 o 12 dígitos.")]
     [Display(Name = "Número de identificación")]
     public string NumeroIdentificacion { get; set; } = string.Empty;
 
@@ -24,7 +24,8 @@ public sealed class RegistroClienteViewModel
     public string Apellidos { get; set; } = string.Empty;
 
     [Required]
-    [RegularExpression("^[0-9]{8,20}$", ErrorMessage = "Indique de 8 a 20 dígitos.")]
+    [StringLength(20)]
+    [RegularExpression(FormatosIdentidadContacto.TelefonoCR, ErrorMessage = "Ingrese un teléfono costarricense de 8 dígitos, con código +506 opcional.")]
     public string Telefono { get; set; } = string.Empty;
 
     [Required]

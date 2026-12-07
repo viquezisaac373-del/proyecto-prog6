@@ -57,23 +57,26 @@ public sealed class CrearUsuarioViewModel
     public int RolId { get; set; }
 
     [Required(ErrorMessage = "Indique la identificación del empleado.")]
-    [RegularExpression(@"^[0-9]{9,30}$", ErrorMessage = "Ingrese de 9 a 30 dígitos, sin guiones.")]
+    [RegularExpression(FormatosIdentidadContacto.IdentificacionNumerica, ErrorMessage = "Ingrese una cédula física válida o un DIMEX de 11 o 12 dígitos.")]
     [Display(Name = "Identificación")]
     public string NumeroIdentificacion { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Indique el nombre.")]
     [StringLength(100)]
+    [RegularExpression(@"^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .\-’\x27]*$", ErrorMessage = "Ingrese un nombre válido, sin números.")]
     public string Nombre { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Indique los apellidos.")]
     [StringLength(150)]
+    [RegularExpression(@"^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .\-’\x27]*$", ErrorMessage = "Ingrese apellidos válidos, sin números.")]
     public string Apellidos { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Indique el teléfono.")]
-    [RegularExpression(@"^[0-9]{8,20}$", ErrorMessage = "Ingrese de 8 a 20 dígitos, sin espacios ni signo más.")]
+    [RegularExpression(FormatosIdentidadContacto.TelefonoCR, ErrorMessage = "Ingrese un teléfono costarricense válido de 8 dígitos, con prefijo +506 opcional.")]
     public string Telefono { get; set; } = string.Empty;
 
     [EmailAddress(ErrorMessage = "El correo no tiene una estructura válida.")]
+    [RegularExpression(FormatosIdentidadContacto.Correo, ErrorMessage = "Ingrese un correo con dominio y extensión válidos.")]
     [StringLength(150)]
     public string? Correo { get; set; }
 

@@ -12,10 +12,6 @@
                             <partial name="_EstadoBadge" model="c.Estado" />
                         </div>
                         <div>@c.Paciente — @c.Medico@(string.IsNullOrEmpty(c.Especialidad) ? "" : $" ({c.Especialidad})")</div>
-                        @if (!string.IsNullOrWhiteSpace(c.Motivo))
-                        {
-                            <div class="small text-muted">@c.Motivo</div>
-                        }
                     </li>
                 }
                 @if (!Model.TieneCuentaCliente)

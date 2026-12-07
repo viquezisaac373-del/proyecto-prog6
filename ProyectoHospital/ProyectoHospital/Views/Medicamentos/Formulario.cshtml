@@ -42,14 +42,14 @@
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-md-4">
-                        <label asp-for="Presentacion" class="form-label"></label>
-                        <input asp-for="Presentacion" class="form-control" maxlength="100"
+                        <label asp-for="Presentacion" class="form-label"></label> <span class="text-danger">*</span>
+                        <input asp-for="Presentacion" required class="form-control" maxlength="100"
                                placeholder="Ej.: Tabletas 500 mg" />
                         <span asp-validation-for="Presentacion" class="text-danger"></span>
                     </div>
                     <div class="col-md-4">
-                        <label asp-for="ViaAdministracion" class="form-label"></label>
-                        <input asp-for="ViaAdministracion" class="form-control" maxlength="30"
+                        <label asp-for="ViaAdministracion" class="form-label"></label> <span class="text-danger">*</span>
+                        <input asp-for="ViaAdministracion" required class="form-control" maxlength="30"
                                list="lista-vias" autocomplete="off" />
                         <datalist id="lista-vias">
                             @foreach (var via in Model.ViasSugeridas)
@@ -64,16 +64,17 @@
                         <input asp-for="FrecuenciaHoras" type="number" min="1" max="168" step="1"
                                class="form-control" />
                         <span asp-validation-for="FrecuenciaHoras" class="text-danger"></span>
+                        <div class="form-text">Opcional; solo si existe una frecuencia clínicamente definida.</div>
                     </div>
 
                     <div class="col-md-6">
-                        <label asp-for="IndicacionesUso" class="form-label"></label>
-                        <textarea asp-for="IndicacionesUso" class="form-control" rows="4" maxlength="500"></textarea>
+                        <label asp-for="IndicacionesUso" class="form-label"></label> <span class="text-danger">*</span>
+                        <textarea asp-for="IndicacionesUso" required class="form-control" rows="4" maxlength="500"></textarea>
                         <span asp-validation-for="IndicacionesUso" class="text-danger"></span>
                     </div>
                     <div class="col-md-6">
-                        <label asp-for="Restricciones" class="form-label"></label>
-                        <textarea asp-for="Restricciones" class="form-control" rows="4" maxlength="500"></textarea>
+                        <label asp-for="Restricciones" class="form-label"></label> <span class="text-danger">*</span>
+                        <textarea asp-for="Restricciones" required class="form-control" rows="4" maxlength="500"></textarea>
                         <span asp-validation-for="Restricciones" class="text-danger"></span>
                     </div>
 
@@ -92,8 +93,8 @@
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-12">
-                        <label asp-for="Descripcion" class="form-label"></label>
-                        <textarea asp-for="Descripcion" class="form-control" rows="2" maxlength="300"></textarea>
+                        <label asp-for="Descripcion" class="form-label"></label> <span class="text-danger">*</span>
+                        <textarea asp-for="Descripcion" required class="form-control" rows="2" maxlength="300"></textarea>
                         <span asp-validation-for="Descripcion" class="text-danger"></span>
                     </div>
                     <div class="col-md-4">
@@ -117,7 +118,7 @@
                             <label asp-for="Vendible" class="form-check-label"></label>
                         </div>
                         <div class="form-text">
-                            Para ofrecerlo a la venta necesita un precio mayor a 0 y no estar vencido.
+                            Para ofrecerlo a la venta necesita un precio mayor a 0, fecha de vencimiento vigente y no requerir receta.
                         </div>
                     </div>
                 </div>

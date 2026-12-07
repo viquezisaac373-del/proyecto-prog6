@@ -100,6 +100,8 @@ FROM dbo.Inventario i
 JOIN dbo.vw_StockInventario s ON s.InventarioId = i.InventarioId
 WHERE i.Activo = 1 AND i.Vendible = 1 AND i.PrecioVenta > 0
   AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento >= CONVERT(date,SYSDATETIME()))
+  AND NOT EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+AND (COALESCE(i.Categoria,N'')<>N'Medicamentos' OR EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND med.Activo=1))
   AND s.StockActual > 0
 ORDER BY i.Nombre_del_Producto, i.InventarioId;";
         var lista = new List<ProductoVentaOpcion>();
@@ -167,6 +169,13 @@ ORDER BY i.Nombre_del_Producto, i.InventarioId;";
                 @"SELECT COUNT(1) FROM dbo.Usuarios WITH (UPDLOCK, HOLDLOCK)
                   WHERE UsuarioId=@Id AND Activo=1;",
                 actorId, "La sesión del administrador ya no está activa.");
+
+            if (form.Vendible)
+                await ExigirExistenciaAsync(cn, tx, @"SELECT COUNT(1) FROM dbo.Inventario i WITH (UPDLOCK,HOLDLOCK)
+                    WHERE i.InventarioId=@Id AND i.Activo=1
+                    AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento>=CONVERT(date,SYSDATETIME()))
+                    AND NOT EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+AND (COALESCE(i.Categoria,N'')<>N'Medicamentos' OR EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND med.Activo=1))", form.InventarioId, "El producto no cumple las condiciones de venta: revise vencimiento, receta y registro clínico.");
 
             const string sql = @"
 UPDATE dbo.Inventario
@@ -267,6 +276,8 @@ FROM dbo.Inventario i WITH (UPDLOCK, HOLDLOCK)
 JOIN dbo.vw_StockInventario s ON s.InventarioId=i.InventarioId
 WHERE i.InventarioId=@Id AND i.Activo=1 AND i.Vendible=1
   AND i.PrecioVenta>0
+  AND NOT EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+AND (COALESCE(i.Categoria,N'')<>N'Medicamentos' OR EXISTS (SELECT 1 FROM dbo.Medicamentos med WHERE med.InventarioId=i.InventarioId AND med.Activo=1))
   AND (i.FechaVencimiento IS NULL OR i.FechaVencimiento>=CONVERT(date,SYSDATETIME()));";
                 using var cmd = new SqlCommand(sqlProducto, cn, tx);
                 cmd.Parameters.Add("@Id", SqlDbType.Int).Value = item.InventarioId;
@@ -343,18 +354,51 @@ VALUES (@Venta, @InventarioId, @Cantidad, @Precio);";
         if (ventaId <= 0 || metodo is not ("Efectivo" or "Tarjeta" or "SINPE" or "Transferencia"))
             throw new InvalidOperationException("Seleccione una venta y un método de pago válidos.");
 
-        // Procedimiento transaccional existente: valida stock y registra salidas + comprobante.
+        // Verificar restricciones clínicas dentro de la misma transacción que factura.
         await using var cn = new SqlConnection(_cadena);
         await cn.OpenAsync();
-        await using var cmd = new SqlCommand("dbo.usp_EmitirFactura", cn)
+        using var tx = cn.BeginTransaction(IsolationLevel.Serializable);
+        try
         {
-            CommandType = CommandType.StoredProcedure,
-            CommandTimeout = 30
-        };
-        cmd.Parameters.Add("@VentaId", SqlDbType.Int).Value = ventaId;
-        cmd.Parameters.Add("@MetodoPago", SqlDbType.NVarChar, 30).Value = metodo;
-        cmd.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = actorId;
-        await cmd.ExecuteNonQueryAsync();
+            await ExigirMedicamentosVendiblesAsync(cn, tx, ventaId);
+            await using var cmd = new SqlCommand("dbo.usp_EmitirFactura", cn, tx)
+            {
+                CommandType = CommandType.StoredProcedure,
+                CommandTimeout = 30
+            };
+            cmd.Parameters.Add("@VentaId", SqlDbType.Int).Value = ventaId;
+            cmd.Parameters.Add("@MetodoPago", SqlDbType.NVarChar, 30).Value = metodo;
+            cmd.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = actorId;
+            await cmd.ExecuteNonQueryAsync();
+            tx.Commit();
+        }
+        catch
+        {
+            // El procedimiento puede haber revertido la transacción completa.
+            try { tx.Rollback(); } catch (InvalidOperationException) { } catch (SqlException) { }
+            throw;
+        }
+    }
+
+    internal static async Task ExigirMedicamentosVendiblesAsync(SqlConnection cn, SqlTransaction tx, int ventaId)
+    {
+        const string sql = @"
+SELECT COUNT(1)
+FROM dbo.ArticulosVentas a WITH (UPDLOCK,HOLDLOCK)
+JOIN dbo.Inventario i WITH (UPDLOCK,HOLDLOCK) ON i.InventarioId=a.InventarioId
+WHERE a.VentaId=@Venta
+AND (
+    EXISTS (SELECT 1 FROM dbo.Medicamentos med WITH (UPDLOCK,HOLDLOCK)
+            WHERE med.InventarioId=i.InventarioId
+            AND (med.Requiere_Receta=1 OR med.Activo=0 OR i.FechaVencimiento IS NULL))
+    OR (i.Categoria=N'Medicamentos' AND NOT EXISTS
+        (SELECT 1 FROM dbo.Medicamentos med WITH (UPDLOCK,HOLDLOCK)
+         WHERE med.InventarioId=i.InventarioId AND med.Activo=1))
+);";
+        using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.Add("@Venta", SqlDbType.Int).Value = ventaId;
+        if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0)
+            throw new InvalidOperationException("La venta contiene medicamentos no autorizados para venta o sin vencimiento registrado.");
     }
 
     public async Task AnularAsync(int ventaId, int actorId)

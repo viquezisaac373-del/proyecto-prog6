@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
+using System.Security.Claims;
 using ProyectoHospital.Models.ViewModels;
 using ProyectoHospital.Repositories;
 
@@ -36,6 +37,9 @@ public class MedicacionController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(MedicacionFormViewModel form)
     {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int usuarioId) || usuarioId <= 0)
+            return Forbid();
+
         if (!ModelState.IsValid)
         {
             await CargarListasAsync(form);
@@ -44,7 +48,7 @@ public class MedicacionController : Controller
 
         try
         {
-            await _repo.CrearAsync(form);
+            await _repo.CrearAsync(form, usuarioId);
             TempData["Exito"] = "La asociación se registró correctamente.";
             return RedirectToAction(nameof(Crear));
         }
@@ -63,12 +67,6 @@ public class MedicacionController : Controller
                     50002 => "El medicamento no existe o está inactivo.",
                     _ => "Este medicamento ya está asociado a esta enfermedad."
                 });
-        }
-        catch (SqlException)
-        {
-            ModelState.AddModelError(
-                string.Empty,
-                "No se pudo guardar la asociación.");
         }
 
         await CargarListasAsync(form);

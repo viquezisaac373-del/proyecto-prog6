@@ -54,6 +54,8 @@ public sealed class UsuariosController : Controller
         var rol = await _repositorio.ObtenerRolAsync(modelo.RolId);
         if (rol is null)
             ModelState.AddModelError(nameof(modelo.RolId), "Seleccione un rol activo.");
+        else if (string.Equals(rol.Nombre, "Cliente", StringComparison.OrdinalIgnoreCase))
+            ModelState.AddModelError(nameof(modelo.RolId), "Seleccione un rol de empleado. Los clientes se registran por separado.");
 
         bool esMedico = modelo.EsMedico ||
             string.Equals(rol?.Nombre, "Medico", StringComparison.OrdinalIgnoreCase) ||

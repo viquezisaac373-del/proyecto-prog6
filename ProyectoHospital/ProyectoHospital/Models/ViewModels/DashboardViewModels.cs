@@ -31,7 +31,7 @@ public sealed class CitaDashboardFila
     public DateTime? HoraLlegada { get; init; }
 
     public int? MinutosEspera =>
-        HoraLlegada.HasValue
+        Estado == "EnEspera" && HoraLlegada.HasValue
             ? Math.Max(0, (int)(DateTime.Now - HoraLlegada.Value).TotalMinutes)
             : null;
 }
