@@ -163,8 +163,10 @@ VALUES (@Nombre, @Identificacion, @Telefono, @Correo, @Direccion, @Categoria, @U
         string nombre = p.Nombre.Trim();
         string codigo = p.Codigo.Trim().ToUpperInvariant();
         string? descripcion = string.IsNullOrWhiteSpace(p.Descripcion) ? null : p.Descripcion.Trim();
+        if (string.Equals(p.Categoria, "Medicamentos", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Registre los medicamentos desde el catálogo de medicamentos y después asócielos al proveedor.");
         if (nombre.Length is < 3 or > 200 || codigo.Length is < 3 or > 50 ||
-            !new[] { "Medicamentos", "Equipos", "Instrumentos", "Bebidas",
+            !new[] { "Equipos", "Instrumentos", "Bebidas",
                 "Alimentos", "Higiene personal", "Artículos generales" }.Contains(p.Categoria))
             throw new InvalidOperationException("Complete correctamente los datos del producto.");
 

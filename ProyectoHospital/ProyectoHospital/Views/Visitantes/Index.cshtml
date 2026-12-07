@@ -7,19 +7,23 @@
 
     var registros = Model.AsEnumerable().ToList();
 
+    var indicadores = (ViewBag.RegistrosIndicadores as DataTable ?? Model).AsEnumerable().ToList();
     var hoy = DateTime.Today;
+    string estadoFiltro = ViewBag.Estado as string ?? string.Empty;
+    string desdeFiltro = ViewBag.FechaDesde is DateTime desde ? desde.ToString("yyyy-MM-dd") : string.Empty;
+    string hastaFiltro = ViewBag.FechaHasta is DateTime hasta ? hasta.ToString("yyyy-MM-dd") : string.Empty;
 
     // Visitantes actualmente dentro del hospital.
-    int visitantesActivos = registros.Count(
+    int visitantesActivos = indicadores.Count(
         fila => fila["FechaHoraSalida"] == DBNull.Value);
 
     // Entradas registradas durante el día.
-    int entradasHoy = registros.Count(
+    int entradasHoy = indicadores.Count(
         fila => Convert.ToDateTime(
             fila["FechaHoraEntrada"]).Date == hoy);
 
     // Salidas registradas durante el día.
-    int salidasHoy = registros.Count(
+    int salidasHoy = indicadores.Count(
         fila => fila["FechaHoraSalida"] != DBNull.Value &&
         Convert.ToDateTime(
             fila["FechaHoraSalida"]).Date == hoy);
@@ -220,6 +224,35 @@
     @* =====================================
        3. TABLA DE VISITANTES
        ===================================== *@
+
+    <form asp-action="Index" method="get" class="card card-body mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label for="buscar" class="form-label">Buscar visitante</label>
+                <input id="buscar" name="buscar" class="form-control" maxlength="200" value="@ViewBag.Buscar" />
+            </div>
+            <div class="col-md-2">
+                <label for="fechaDesde" class="form-label">Entrada desde</label>
+                <input id="fechaDesde" name="fechaDesde" type="date" class="form-control" value="@desdeFiltro" />
+            </div>
+            <div class="col-md-2">
+                <label for="fechaHasta" class="form-label">Entrada hasta</label>
+                <input id="fechaHasta" name="fechaHasta" type="date" class="form-control" value="@hastaFiltro" />
+            </div>
+            <div class="col-md-2">
+                <label for="estado" class="form-label">Estado</label>
+                <select id="estado" name="estado" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="Activa" selected="@(estadoFiltro == "Activa")">En visita</option>
+                    <option value="Finalizada" selected="@(estadoFiltro == "Finalizada")">Finalizada</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary">Filtrar</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+            </div>
+        </div>
+    </form>
 
     <div class="card shadow-sm">
 

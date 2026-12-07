@@ -89,7 +89,9 @@
         <div class="card-header"><h2 class="h5 mb-0">2. Productos del inventario</h2></div>
         <div class="card-body">
             <p class="text-muted small">
-                Aquí se registran artículos médicos y no médicos (por ejemplo, bebidas y alimentos).
+                Aquí se registran productos no farmacológicos (por ejemplo, instrumentos, bebidas y alimentos).
+                Para dar de alta un medicamento, utilice el <a asp-controller="Medicamentos" asp-action="Index">catálogo de medicamentos</a>.
+                El alta crea automáticamente su producto de inventario; luego puede asociarlo a un proveedor y abastecerlo aquí.
                 Por seguridad, todo artículo nuevo inicia como <strong>no vendible</strong>; para ofrecerlo al público,
                 asignale un precio y habilitalo desde <a asp-controller="Ventas" asp-action="Index">Ventas → Clasificar productos</a>.
                 Si ya existe, utilizá el selector de asociación.
@@ -109,7 +111,6 @@
                     <div class="col-md-2">
                         <label asp-for="NuevoProducto.Categoria" class="form-label"></label>
                         <select asp-for="NuevoProducto.Categoria" class="form-select">
-                            <option value="Medicamentos">Medicamentos</option>
                             <option value="Equipos">Equipos</option>
                             <option value="Instrumentos">Instrumentos</option>
                             <option value="Bebidas">Bebidas</option>

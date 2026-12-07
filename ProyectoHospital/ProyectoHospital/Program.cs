@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.Authorization;
 var builder = WebApplication.CreateBuilder(args);
 
 // Configuración de MVC.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add<ProyectoHospital.Services.FiltroErroresNavegador>());
+builder.Services.AddSingleton<ProyectoHospital.Services.RegistroIncidentesHttp>();
 
 // Protección global, también activa en QA.
 builder.Services.AddExceptionHandler<ProyectoHospital.Services.ManejadorGlobalExcepciones>();
@@ -138,9 +140,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                         .GetRequiredService<ILoggerFactory>()
                         .CreateLogger("Hospinomenal.ValidacionSesion");
 
-                    logger.LogError(ex,
-                        "No fue posible revalidar la sesión del usuario {UsuarioId}.",
-                        usuarioId);
+                    logger.LogError("No fue posible revalidar la sesión del usuario {UsuarioId}.", usuarioId);
+                    await context.HttpContext.RequestServices
+                        .GetRequiredService<ProyectoHospital.Services.RegistroIncidentesHttp>()
+                        .RegistrarAsync(context.HttpContext, "FALLO_REVALIDACION_SESION", ex);
                 }
             }
 
@@ -166,6 +169,27 @@ var app = builder.Build();
 
 // No mostrar detalles técnicos al usuario, incluso en Development.
 app.UseExceptionHandler();
+
+// Registrar respuestas de error con cuerpo propio sin sustituir vistas, JSON ni archivos.
+app.Use(async (context, next) =>
+{
+    await next();
+    if (context.Response.StatusCode is >= 400 and <= 599 &&
+        !context.Items.ContainsKey(ProyectoHospital.Services.RegistroIncidentesHttp.ClaveReferencia))
+    {
+        var registro = context.RequestServices.GetRequiredService<ProyectoHospital.Services.RegistroIncidentesHttp>();
+        await registro.RegistrarAsync(context, "RESPUESTA_HTTP", httpStatus: context.Response.StatusCode);
+    }
+});
+
+// Respuestas de error sin cuerpo, incluidas rutas inexistentes.
+app.UseStatusCodePages(async pagina =>
+{
+    var context = pagina.HttpContext;
+    var registro = context.RequestServices.GetRequiredService<ProyectoHospital.Services.RegistroIncidentesHttp>();
+    string referencia = await registro.RegistrarAsync(context, "RESPUESTA_HTTP", httpStatus: context.Response.StatusCode);
+    await ProyectoHospital.Services.RespuestaErrorHttp.EscribirAsync(context, referencia, context.RequestAborted);
+});
 
 if (!app.Environment.IsDevelopment())
 {

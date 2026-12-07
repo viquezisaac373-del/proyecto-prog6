@@ -16,9 +16,11 @@ Este es el servicio SOAP de demostración académica de Hospinomenal (.NET 8). L
 4. En dos terminales independientes, desde la raíz del repositorio:
 
    ```bash
-   dotnet run --project ProyectoHospital/Hospinomenal.WcfService/Hospinomenal.WcfService.csproj
+   dotnet run --project ProyectoHospital/Hospinomenal.WcfService/Hospinomenal.WcfService.csproj --launch-profile Local
    dotnet run --project ProyectoHospital/ProyectoHospital/ProyectoHospital.csproj
    ```
+
+   El perfil `Local` (también predeterminado al ejecutar `dotnet run` sin perfil) usa Development y carga los secretos de este proyecto. Compruebe en consola el entorno y el puerto 5108. Si falta la conexión, el servicio detiene el arranque con un diagnóstico local en vez de responder fallos SOAP genéricos. Si ejecuta sin perfil en Production, configure la conexión por un proveedor seguro (por ejemplo, la variable `ConnectionStrings__HospitalDB`); no se cargan User Secrets automáticamente. No active la exposición de excepciones SOAP.
 
 5. Compruebe el documento WSDL en `http://127.0.0.1:5108/HorariosMedicos.svc?wsdl`. Desde Hospinomenal, inicie sesión con un rol autorizado y vaya a **Panel de módulos → Consulta WCF de horarios**.
 6. Introduzca un `EmpleadoId` de un médico activo con bloques semanales. Confirme que la pantalla devuelva los días y horas que están registrados en SQL Server.

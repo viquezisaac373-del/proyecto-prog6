@@ -196,8 +196,10 @@ public sealed class UsuariosController : Controller
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error al modificar el estado de un usuario.");
-            TempData["Error"] = "No se pudo modificar el estado de la cuenta.";
+            string referencia = await HttpContext.RequestServices
+                .GetRequiredService<ProyectoHospital.Services.RegistroIncidentesHttp>()
+                .RegistrarAsync(HttpContext, "FALLO_ESTADO_USUARIO", ex);
+            TempData["Error"] = $"No se pudo modificar el estado de la cuenta. Referencia: {referencia}.";
         }
 
         return RedirectToAction(nameof(Index));

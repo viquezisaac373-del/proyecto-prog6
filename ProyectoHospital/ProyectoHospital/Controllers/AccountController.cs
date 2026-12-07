@@ -205,6 +205,8 @@ namespace ProyectoHospital.Controllers
         [AllowAnonymous]
         public IActionResult AccessDenied()
         {
+            // Conservar la vista institucional y el estado HTTP real.
+            Response.StatusCode = StatusCodes.Status403Forbidden;
             return View();
         }
 
